@@ -189,13 +189,17 @@ for (const type of ["Individual", "Governmental", "Commercial"]) {
       );
       await page.goto("/en/contacts/customers/create");
       await page.getByRole("radio", { name: type, exact: true }).check();
-      await page
-        .getByRole("combobox", { name: "Category", exact: true })
-        .click();
+      const category = page.getByRole("combobox", { name: "Category", exact: true });
       const option = page
         .getByRole("option")
         .filter({ hasText: name + "-EDITED" });
-      await expect(option).toBeVisible();
+      // Changing customer type can remount the lookup while its options load.
+      // Reapply only the unsaved search, never creation/update requests.
+      await expect.poll(async () => {
+        if (await category.inputValue() !== name + "-EDITED") await category.fill(name + "-EDITED");
+        if (await category.getAttribute('aria-expanded') !== 'true') await category.press('ArrowDown');
+        return option.isVisible();
+      }, {message: 'Edited category is available after customer type initialization'}).toBe(true);
       await option.click();
       await expect(
         page.getByRole("combobox", { name: "Category", exact: true }),

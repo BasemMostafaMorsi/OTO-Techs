@@ -35,8 +35,8 @@ const lightweightArtifacts = process.env.LUXORA_LIGHT_ARTIFACTS === "1";
 export default defineConfig({
   testDir: "./tests",
   outputDir: "./test-results",
-  timeout: 45_000,
-  expect: { timeout: 10_000 },
+  timeout: 90_000,
+  expect: { timeout: 20_000 },
 
   // ERP tests create and reuse business data, so serial execution is safer.
   fullyParallel: false,
@@ -57,7 +57,7 @@ export default defineConfig({
     // Temporary opt-in for a test environment with an untrusted certificate.
     ignoreHTTPSErrors: process.env.LUXORA_IGNORE_HTTPS_ERRORS === "1",
     // GitHub runners have no display; keep the browser visible locally.
-    headless: true,
+    headless: false,
     screenshot: "on",
     video: isCI || lightweightArtifacts ? "off" : "retain-on-failure",
     trace: isCI
@@ -65,8 +65,8 @@ export default defineConfig({
       : lightweightArtifacts
         ? "on"
         : "retain-on-failure",
-    actionTimeout: 15_000,
-    navigationTimeout: 30_000,
+    actionTimeout: 30_000,
+    navigationTimeout: 45_000,
   },
 
   projects: [

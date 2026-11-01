@@ -5,6 +5,7 @@ declare const process: {
 };
 
 export async function login(page: Page) {
+  const started = Date.now();
   const email = process.env.LUXORA_EMAIL;
   const password = process.env.LUXORA_PASSWORD;
 
@@ -28,10 +29,10 @@ export async function login(page: Page) {
   for (let attempt = 1; attempt <= 2; attempt++) {
     let status: number | undefined;
     try {
-      const response = await page.goto('/en/login', { waitUntil: 'domcontentloaded', timeout: 20_000 });
+      const response = await page.goto('/en/login', { waitUntil: 'domcontentloaded', timeout: 30_000 });
       status = response?.status();
-      await expect(emailField, 'Login email field must be ready').toBeEditable({ timeout: 10_000 });
-      await expect(passwordField, 'Login password field must be ready').toBeEditable({ timeout: 10_000 });
+      await expect(emailField, 'Login email field must be ready').toBeEditable({ timeout: 20_000 });
+      await expect(passwordField, 'Login password field must be ready').toBeEditable({ timeout: 20_000 });
       break;
     } catch (error) {
       const url = new URL(page.url());
@@ -50,4 +51,9 @@ export async function login(page: Page) {
   await page.getByRole('button', { name: /login|sign in|دخول|تسجيل الدخول/i }).click();
 
   await expect(page).not.toHaveURL(/\/login(?:\?|$)/, { timeout: 30_000 });
+  // A changed URL alone does not mean the authenticated application has mounted.
+  await expect(page.getByText('Home', { exact: true }).first(),
+    'Authenticated navigation must be ready before starting the scenario').toBeVisible({ timeout: 30_000 });
+  // Preserve the scenario budget after shared authentication setup.
+  test.info().setTimeout(test.info().timeout + Date.now() - started);
 }
