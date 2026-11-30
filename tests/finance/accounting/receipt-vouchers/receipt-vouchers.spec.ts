@@ -1,3 +1,4 @@
+import {accountingField, openAccountingCreate, openAccountingList} from '../../helpers/accounting-ui';
 import { test, expect, Page } from "../../../helpers/test";
 import { login } from "../../../helpers/auth";
 const base = "/en/finance/accounting/receipt-vouchers";
@@ -10,18 +11,20 @@ const date = new Intl.DateTimeFormat("en-US", {
   year: "numeric",
 }).format(new Date());
 const field = (p: Page, name: string) =>
-  p.getByRole("textbox", { name, exact: true });
+  accountingField(p,name);
 async function choose(p: Page, name: string, value: string) {
   await p.getByRole("combobox", { name, exact: true }).click();
   await p.getByRole("option").filter({ hasText: value }).first().click();
 }
 async function form(p: Page) {
-  await p.goto(base + "/create");
+  await openAccountingCreate(p,base,api.replace('/api/v1.0',''));
   await expect(field(p, "Description *")).toBeVisible();
 }
 async function valid(p: Page, ref: string) {
   await form(p);
   await field(p, "Date *").fill(date);
+  await field(p, "Date *").press('Escape');
+  await field(p, "Date *").press('Tab');
   await field(p, "Ref No").fill(ref);
   await choose(p, "Treasury name *", "Main Treasury");
   await field(p, "Description *").fill("RV-E2E-" + ref);
@@ -171,9 +174,7 @@ for (const status of ["Draft", "Posted", "Canceled", "Unposted"])
   test(`Status ${status} filters visible rows and Reset restores total`, async ({
     page,
   }, info) => {
-    const start = response(page, "GET");
-    await page.goto(base);
-    const baseline = (await (await start).json()).data;
+    const baseline = await openAccountingList(page,base,api.replace('/api/v1.0',''));
     await page.getByRole("button", { name: "Filter", exact: true }).click();
     await choose(page, "Status", status);
     const pending = response(page, "GET");
@@ -227,7 +228,7 @@ test("search with no matches clears rows and clearing search restores list", asy
   page,
 }) => {
   const initial = response(page, "GET");
-  await page.goto(base);
+  await openAccountingList(page,base,api.replace('/api/v1.0',''));
   const total = (await (await initial).json()).data.meta.total;
   const pending = response(page, "GET");
   await page
@@ -309,7 +310,7 @@ test("draft create edit persistence cancel deletion and confirmed deletion", asy
       body: JSON.stringify({ id, deleteStatus: removed.status() }),
       contentType: "application/json",
     });
-    await page.goto(base);
+    await openAccountingList(page,base,api.replace('/api/v1.0',''));
     const searched = page.waitForResponse(
       (r) =>
         r.request().method() === "GET" &&

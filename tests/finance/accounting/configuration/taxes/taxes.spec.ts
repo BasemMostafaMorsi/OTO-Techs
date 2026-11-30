@@ -1,12 +1,13 @@
+import {accountingField, openAccountingList} from '../../../helpers/accounting-ui';
 import {test,expect,Page} from '../../../../helpers/test';
 import {login} from '../../../../helpers/auth';
 import {mkdir,writeFile} from 'node:fs/promises';
 const base='/en/finance/accounting/configuration/taxes',api='/api/v1.0/taxes',folder='artifacts/finance/accounting/configuration/taxes';
-const field=(p:Page,name:string)=>p.getByRole('textbox',{name,exact:true});
+const field=(p:Page,name:string)=>accountingField(p,name==='Tax name *'?'Name *':name);
 const row=(p:Page,name:string)=>p.getByRole('row').filter({has:p.getByText(name,{exact:true})});
 const action=(p:Page,name:string,icon:string)=>row(p,name).getByRole('button').filter({has:p.locator('i.tabler-'+icon)});
 function response(p:Page,method:string,path=api){return p.waitForResponse(r=>r.request().method()===method&&new URL(r.url()).pathname===path);}
-async function open(p:Page,name?:string){const pending=response(p,'GET');await p.goto(base);expect((await pending).ok()).toBeTruthy();await expect(p.getByRole('button',{name:'Create',exact:true})).toBeVisible();if(name){const found=p.waitForResponse(r=>r.request().method()==='GET'&&new URL(r.url()).pathname===api&&new URL(r.url()).searchParams.get('search')===name);await p.getByPlaceholder('Search',{exact:true}).fill(name);expect((await found).ok()).toBeTruthy();}}
+async function open(p:Page,name?:string){await openAccountingList(p,base,api.replace('/api/v1.0',''));await expect(p.getByRole('button',{name:'Create',exact:true})).toBeVisible();if(name){const found=p.waitForResponse(r=>r.request().method()==='GET'&&new URL(r.url()).pathname===api&&new URL(r.url()).searchParams.get('search')===name);await p.getByPlaceholder('Search',{exact:true}).fill(name);expect((await found).ok()).toBeTruthy();}}
 async function type(p:Page,value:string){await p.getByRole('combobox',{name:/^Depend on/}).click();await p.getByRole('option',{name:value,exact:true}).click();}
 async function classification(p:Page,value:string){await p.getByRole('combobox',{name:'Choose class',exact:true}).click();await p.getByRole('option',{name:value,exact:true}).click();}
 const initialized=new WeakSet<Page>();
@@ -22,13 +23,13 @@ test('cancel and close discard unsaved tax fields',async({page})=>{
  await create(page);await expect(field(page,'Tax name *')).toBeEmpty();await expect(field(page,'Short Key *')).toBeEmpty();await expect(page.getByRole('combobox',{name:/^Depend on/})).toBeEmpty();
 });
 test('dependency changes clear incompatible tax class',async({page})=>{
- await create(page);await type(page,'Sales');await classification(page,'Sales Tax Class');await type(page,'Purchases');await expect(page.getByRole('combobox',{name:'Choose class',exact:true})).toBeEmpty();await classification(page,'Purchase Tax Class');await type(page,'Sales');await expect(page.getByRole('combobox',{name:'Choose class',exact:true})).toBeEmpty();
+ await create(page);await type(page,'Sales');await classification(page,'Standard Rated Sales');await type(page,'Purchases');await expect(page.getByRole('combobox',{name:'Choose class',exact:true})).toBeEmpty();await classification(page,'Standard Rated Purchases');await type(page,'Sales');await expect(page.getByRole('combobox',{name:'Choose class',exact:true})).toBeEmpty();
 });
 test('no-match search and clearing restore list',async({page})=>{
  const before=await page.getByRole('button',{name:/^\d+\/\d+$/}).innerText(),key='TAX-NONE-'+Date.now();const pending=page.waitForResponse(r=>new URL(r.url()).pathname===api&&new URL(r.url()).searchParams.get('search')===key);await page.getByPlaceholder('Search',{exact:true}).fill(key);expect((await (await pending).json()).data.meta.total).toBe(0);await expect(page.getByRole('button',{name:'0/0',exact:true})).toBeVisible();const reset=response(page,'GET');await page.getByPlaceholder('Search',{exact:true}).fill('');await reset;await expect(page.getByRole('button',{name:before,exact:true})).toBeVisible();
 });
 for(const dependency of ['Sales','Purchases'])test(`${dependency} tax create edit status and delete lifecycle`,async({page},info)=>{
- let primaryError: unknown; let name='TAX-E2E-'+dependency+'-'+Date.now(),id='',deleted=false;const code='T'+Date.now(),className=dependency==='Sales'?'Sales Tax Class':'Purchase Tax Class';await mkdir(folder,{recursive:true});
+ let primaryError: unknown; let name='TAX-E2E-'+dependency+'-'+Date.now(),id='',deleted=false;const code='T'+Date.now(),className=dependency==='Sales'?'Standard Rated Sales':'Standard Rated Purchases';await mkdir(folder,{recursive:true});
  try{
   await create(page);await type(page,dependency);await classification(page,className);await field(page,'Tax name *').fill(name);await field(page,'Short Key *').fill(code);await field(page,'Rate(%) *').fill('12.5');await field(page,'Description').fill('Automation tax');
   const pending=response(page,'POST');await page.getByRole('dialog').getByRole('button',{name:'Submit',exact:true}).click();const r=await pending,b=await r.json();id=b.data?.id||'';await writeFile(folder+'/'+dependency+'-fixture.json',JSON.stringify({id,name,code}));expect(r.ok(),b.message).toBeTruthy();expect(id).not.toBe('');await open(page,name);await expect(row(page,name)).toContainText('12.50%');

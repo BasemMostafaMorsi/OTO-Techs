@@ -11,3 +11,9 @@ node_modules/
 .env
 /.playwright-cli/
 /artifacts/
+/coverage/
+/dist/
+/build/
+/screenshots/
+/videos/
+/traces/

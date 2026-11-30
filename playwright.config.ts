@@ -53,11 +53,11 @@ export default defineConfig({
   ],
 
   use: {
-    baseURL: process.env.BASE_URL ?? "https://luxora.poweritech.com",
+    baseURL: process.env.BASE_URL ?? "https://kkk.ototechs.com",
     // Temporary opt-in for a test environment with an untrusted certificate.
     ignoreHTTPSErrors: process.env.LUXORA_IGNORE_HTTPS_ERRORS === "1",
     // GitHub runners have no display; keep the browser visible locally.
-    headless: false,
+    headless: isCI,
     screenshot: "on",
     video: isCI || lightweightArtifacts ? "off" : "retain-on-failure",
     trace: isCI

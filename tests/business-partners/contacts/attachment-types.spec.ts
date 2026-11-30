@@ -1,10 +1,11 @@
+import {openContactCreate} from './contact-ui';
 import { test, expect } from '../../helpers/test';
 import { login } from '../../helpers/auth';
 
 test.describe('Contact attachments', () => {
   test('@regression file picker only accepts supported images and documents', async ({ page }) => {
     await login(page);
-    await page.goto('/en/contacts/contacts/create?tab=attachments');
+    await openContactCreate(page,true);
 
     const fileInput = page.locator('input[type="file"]').first();
     await expect(fileInput).toBeAttached();

@@ -1,3 +1,4 @@
+import {accountingField, openAccountingCreate, openAccountingList} from '../../helpers/accounting-ui';
 import {test,expect,Page} from '../../../helpers/test';
 import {login} from '../../../helpers/auth';
 import {mkdir,writeFile} from 'node:fs/promises';
@@ -6,11 +7,11 @@ const base='/en/finance/accounting/payment-vouchers';
 const api='/api/v1.0/finance/payment_receipt_vouchers';
 const folder='artifacts/finance/accounting/payment-vouchers';
 const date=new Intl.DateTimeFormat('en-US',{timeZone:'Africa/Cairo',month:'2-digit',day:'2-digit',year:'numeric'}).format(new Date());
-const field=(p:Page,name:string)=>p.getByRole('textbox',{name,exact:true});
+const field=(p:Page,name:string)=>accountingField(p,name);
 async function choose(p:Page,name:string,value:string){await p.getByRole('combobox',{name,exact:true}).click();await p.getByRole('option').filter({hasText:value}).first().click();}
-async function form(p:Page){await p.goto(base+'/create');await expect(field(p,'Description *')).toBeVisible();}
+async function form(p:Page){await openAccountingCreate(p,base,api.replace('/api/v1.0',''));await expect(field(p,'Description *')).toBeVisible();}
 async function valid(p:Page,ref:string){
- await form(p);await field(p,'Date *').fill(date);await field(p,'Ref No').fill(ref);
+ await form(p);await field(p,'Date *').fill(date);await field(p,'Date *').press('Escape');await field(p,'Date *').press('Tab');await field(p,'Ref No').fill(ref);
  await choose(p,'Treasury name *','Main Treasury');await field(p,'Description *').fill('PV-E2E-'+ref);
  await choose(p,'Choose an account','Petty Cash 1111002');await field(p,'0').fill('1.25');
  await field(p,'Description').fill('Automation line');await field(p,'Write your Notes').fill('Automation notes');
@@ -49,7 +50,7 @@ test('source types expose Account Bank and Treasury controls',async({page})=>{
  await choose(page,'Type *','Treasury');await expect(page.getByRole('combobox',{name:'Treasury name *',exact:true})).toBeVisible();
 });
 for(const status of ['Draft','Posted','Canceled','Unposted'])test(`Status ${status} filters visible rows and Reset restores total`,async({page},info)=>{
- const start=response(page,'GET');await page.goto(base);const baseline=(await (await start).json()).data;
+ const baseline=await openAccountingList(page,base,api.replace('/api/v1.0',''));
  await page.getByRole('button',{name:'Filter',exact:true}).click();await choose(page,'Status',status);
  const pending=response(page,'GET');await page.getByRole('button',{name:'Submit',exact:true}).click();const r=await pending;const result=(await r.json()).data;
  await info.attach('filter-response',{body:JSON.stringify({status,url:r.url(),meta:result.meta,rows:result.collection.map((x:any)=>({id:x.id,status:x.status}))}),contentType:'application/json'});
@@ -68,7 +69,7 @@ for(const status of ['Draft','Posted','Canceled','Unposted'])test(`Status ${stat
  expect((await restored.json()).data.meta.total).toBe(baseline.meta.total);expect(new URL(restored.url()).searchParams.has('status')).toBe(false);
 });
 test('search with no matches clears rows and clearing search restores list',async({page})=>{
- const initial=response(page,'GET');await page.goto(base);const total=(await (await initial).json()).data.meta.total;
+ const total=(await openAccountingList(page,base,api.replace('/api/v1.0',''))).meta.total;
  const pending=response(page,'GET');await page.getByPlaceholder('Search',{exact:true}).fill('PV-NO-MATCH-'+Date.now());expect((await (await pending).json()).data.meta.total).toBe(0);
  await expect(page.getByRole('button',{name:'0/0',exact:true})).toBeVisible();
  const reset=response(page,'GET');await page.getByPlaceholder('Search',{exact:true}).fill('');expect((await (await reset).json()).data.meta.total).toBe(total);
@@ -90,7 +91,7 @@ test('draft create edit persistence cancel deletion and confirmed deletion',asyn
   await page.getByRole('button',{name:'Delete',exact:true}).click();await page.getByRole('dialog').getByRole('button',{name:'Cancel',exact:true}).click();await expect(page.getByRole('dialog')).toBeHidden();await page.reload();await expect(field(page,'Ref No')).toHaveValue(ref);
   await page.getByRole('button',{name:'Delete',exact:true}).click();const remove=response(page,'DELETE',api+'/'+id);await page.getByRole('dialog').getByRole('button',{name:'Delete',exact:true}).click();const removed=await remove;expect(removed.ok()).toBeTruthy();deleted=true;
   await writeFile(folder+'/cleanup.json',JSON.stringify({id,deleteStatus:removed.status()}));
-  await page.goto(base);const searched=page.waitForResponse(r=>r.request().method()==='GET'&&new URL(r.url()).pathname===api&&new URL(r.url()).searchParams.get('search')===ref);await page.getByPlaceholder('Search',{exact:true}).fill(ref);const searchResponse=await searched;const data=(await searchResponse.json()).data;
+  await openAccountingList(page,base,api.replace('/api/v1.0',''));const searched=page.waitForResponse(r=>r.request().method()==='GET'&&new URL(r.url()).pathname===api&&new URL(r.url()).searchParams.get('search')===ref);await page.getByPlaceholder('Search',{exact:true}).fill(ref);const searchResponse=await searched;const data=(await searchResponse.json()).data;
   await expect(page.getByRole('button',{name:new RegExp('^\\d+/'+data.meta.total+'$')})).toBeVisible();
   await info.attach('delete-verification',{body:JSON.stringify({id,ref,deleteStatus:removed.status(),total:data.meta.total,remaining:data.collection.map((r:any)=>({id:r.id,ref:r.ref,archived_at:r.archived_at,status:r.status}))}),contentType:'application/json'});
   // User-confirmed requirement: visibility after deletion is permitted.

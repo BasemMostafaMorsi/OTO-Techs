@@ -1,10 +1,11 @@
 import { test, expect } from '../../helpers/test';
 import { login } from '../../helpers/auth';
+import { openList } from '../../helpers/open-list';
 
 test.describe('User Management - Permissions list', () => {
   test.beforeEach(async ({ page }) => {
     await login(page);
-    await page.goto('/en/users/permissions');
+    await openList(page, '/en/users/permissions', '/sales/employees');
   });
 
   test('@smoke users and role columns load successfully', async ({ page }) => {

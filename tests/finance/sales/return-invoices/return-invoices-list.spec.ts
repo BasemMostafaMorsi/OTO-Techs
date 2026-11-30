@@ -2,6 +2,37 @@ import {test,expect,Page} from '../../../helpers/test';
 import {login} from '../../../helpers/auth';
 const base='/en/finance/sales-invoices/return-invoices';
 const endpoint='/sales_purchase/sales_credit_notes';
+test('completed return journal source and amount reconcile with saved detail',async({page},info)=>{
+ const records=await list(page);
+ const selected=records.find((r:any)=>Number(r.status)===3);
+ expect(selected,'A completed return is required for journal reconciliation').toBeTruthy();
+ let result;
+ for(let attempt=1;attempt<=2;attempt++){
+  let requested=false;
+  const observe=(r:any)=>{if(r.method()==='GET'&&new URL(r.url()).pathname.endsWith(endpoint+'/'+selected.id))requested=true;};
+  page.on('request',observe);
+  const response=page.waitForResponse(r=>r.request().method()==='GET'&&new URL(r.url()).pathname.endsWith(endpoint+'/'+selected.id));response.catch(()=>{});
+  try{
+   if(attempt===1)await page.goto(base+'/edit/'+selected.id);else await page.reload();
+   result=await response;break;
+  }catch(error){
+   await info.attach('detail-readiness',{body:JSON.stringify({attempt,requested,id:selected.id}),contentType:'application/json'});
+   if(requested||attempt===2)throw error;
+   info.setTimeout(info.timeout+30000);
+  }finally{page.off('request',observe);}
+ }
+ expect(result!.ok()).toBeTruthy();
+ const detail=(await result!.json()).data;
+ expect(Number(detail.status)).toBe(3);
+ await expect(page.getByText('Completed',{exact:true}).first()).toBeVisible();
+ expect(detail.journal_entries.length,'Completed return has a linked journal').toBeGreaterThan(0);
+ for(const journal of detail.journal_entries){
+  expect(String(journal.source_id)).toBe(String(detail.id));
+  expect(journal.source_type).toMatch(/SalesCreditNote$/);
+  expect(Number(journal.value)).toBeCloseTo(Number(detail.grand_total),2);
+ }
+ await info.attach('completed-return-journal',{body:JSON.stringify({id:detail.id,status:detail.status,grandTotal:detail.grand_total,journals:detail.journal_entries.map((j:any)=>({id:j.id,sourceId:j.source_id,value:j.value}))}),contentType:'application/json'});
+});
 const rows=(p:Page)=>p.locator('tbody tr').filter({has:p.getByRole('checkbox')});
 const pending=(p:Page)=>p.waitForResponse(r=>new URL(r.url()).pathname.endsWith(endpoint)&&r.request().method()==='GET'&&new URL(r.url()).searchParams.get('page')==='1');
 async function collect(p:Page,r:any){const data=(await r.json()).data;const all=[...data.collection];const headers=await r.request().allHeaders();for(const k of Object.keys(headers))if(k.startsWith(':')||k==='content-length')delete headers[k];for(let i=2;i<=data.meta.last_page;i++){const url=new URL(r.url());url.searchParams.set('page',String(i));const response=await p.request.get(url.toString(),{headers});expect(response.ok()).toBeTruthy();all.push(...(await response.json()).data.collection);}expect(all.length).toBe(data.meta.total);expect(new Set(all.map(x=>x.id)).size).toBe(all.length);return all;}

@@ -3,6 +3,10 @@ const path = require('node:path');
 const { formatBugReport } = require('./bug-report-template.cjs');
 
 const cases = [
+  ...['purchase-invoices-list.spec.ts','purchase-invoices-lifecycle.spec.ts','purchase-invoice-form.spec.ts'].map(file => [file, 'Finance / Purchase / Invoices', 'Investigation required / Purchase Invoice workflow', 'Untriaged', ['Open Finance / Purchase / Invoices.', 'Follow the named test steps and inspect the attached failure evidence.'], 'Required fields prevent invalid saves; source data, calculations, filters and owned draft changes remain consistent. Classify only the observed failure.']),
+  ['purchase-orders.spec.ts', 'Finance / Purchase / Orders', 'Investigation required / Purchase Order workflow', 'Untriaged',
+    ['Open Finance / Purchase / Orders.', 'For the blank-order case, open Create and leave Vendor name, Sales Representative Name and Warehouse Name empty.', 'Click Submit, then Create new, and inspect field validation and network requests.', 'For other cases follow the named filter, line calculation, tab persistence or owned-draft lifecycle and inspect the failed assertion.'],
+    'Required fields should display validation and prevent invalid creation. List and filter data should match the source; owned draft edits and deletion should persist. An aria-invalid mismatch alone does not prove an invalid record was saved.'],
   ...['invoices-list.spec.ts','invoices-lifecycle.spec.ts','sales-invoice-form.spec.ts'].map(file => [file, 'Finance ? Sales ? Invoices', 'Investigation required / Sales Invoice workflow', 'Untriaged',
     ['Open Finance ? Sales ? Invoices.', 'Execute the named list, filter, form or owned-draft scenario using its attached inputs.', 'Compare the failed step with request evidence and the invoice screenshot.'],
     'Loaded records and filters should match the current source. Entered form values should persist through tab changes and saved draft edits should persist after reload. Loading and unavailable controls require investigation.']),
@@ -239,6 +243,27 @@ function enrich(directory = 'allure-results') {
         'Filtering should retain invoice-specific values. Confirm whether OPEN BALANCE is a filter-dependent running balance before treating a difference in that field as an accounting defect. Refresh and reset should be reproducible.'];
     }
     if ((result.fullName || '').includes('banks-treasuries.spec.ts') && result.name.startsWith('Status filter offers')) definition = [null, 'Finance → Accounting → Configurations → Banks & Treasuries', 'UI / Filtering', 'Medium', ['Open Banks & Treasuries list.', 'Observe the active/inactive status switches on records.', 'Open Filter and expand Status.', 'Compare the offered options with record status.'], 'Offer Active and Inactive options consistent with bank/treasury record status. Current observed options are Draft, Posted, Canceled and Unposted; backend filtering semantics were not tested.'];
+    if ((result.fullName || '').includes('material-requests-list.spec.ts')) {
+      const dateRange = result.name.startsWith('creation date range reconciles');
+      const columns = result.name.startsWith('Optimize hides and restores');
+      definition = [null, 'Finance / Purchase / Material Requests',
+        dateRange ? 'Functional / Date filtering' : columns ? 'UI / Column visibility - investigation required' : 'List / Filtering - investigation required',
+        dateRange ? 'Medium' : 'Untriaged',
+        dateRange ? [
+          'Open Material Requests and capture all baseline pages.',
+          'Open Filter and select the same start and end day using Creation date.',
+          'Submit and inspect the start_date and end_date parameters in the list request.',
+          'Compare every returned request ID with baseline records created on the selected local calendar day.',
+        ] : columns ? [
+          'Open Material Requests and ensure Description is visible using Optimize and Submit.',
+          'Open Optimize, uncheck Description and submit; confirm the column is hidden.',
+          'Reopen Optimize and click Reset.',
+          'Check whether Description is visible again. Inspect screenshots and the failed step before assigning a root cause.',
+        ] : ['Open Material Requests.', 'Perform the named search or filter action.', 'Compare all returned pages with the baseline and inspect the attached failed assertion.'],
+        dateRange ? 'Return only requests within the selected creation-date interval. Do not infer an export or accounting mismatch from this list comparison.'
+          : columns ? 'Reset should restore the default column selection. An unavailable header requires checking the rendered table and Reset behavior; keep execution diagnostics separate.'
+          : 'The returned records and rendered IDs should match the selected list criteria.'];
+    }
     const [,moduleName,type,severity,reproduction,expected] = definition || [null,
       result.labels?.find(label=>label.name==='parentSuite')?.value || 'See test location',
       'Investigation required', 'Untriaged',
@@ -313,6 +338,13 @@ function enrich(directory = 'allure-results') {
     }
     if (failed && (result.fullName || '').includes('orders.spec.ts') && /Sales Order deletion must not describe a Quotation/.test(result.statusDetails?.message || '')) {
       markdown = '**Title:** [Sales Orders] Delete confirmation incorrectly refers to a Quotation\n\n**Module:** Finance → Sales → Orders\n**Type:** UI / Incorrect confirmation text\n**Severity:** Low\n**Priority:** Medium\n\n**Steps to Reproduce:**\n\n1. Create a test Sales Order using Save as Draft.\n2. Open Edit for that draft.\n3. Click Delete.\n4. Read the confirmation heading and message.\n\n**Actual Result:**\n\n- The heading says Delete Quotation and the message asks whether to delete this quotation.\n- The selected record is a Sales Order.\n- This report concerns confirmation text; inspect the remaining test steps separately for deletion outcome.\n\n**Expected Result:**\n\n- The heading and confirmation message should identify a Sales Order.\n\n**Evidence:**\n\n- See delete-dialog attachment and artifacts/orders-owned-delete-dialog.png.\n';
+    }
+    const materialColumnsEvidence = attachments.find(a=>a.name==='material-columns-reset');
+    if (failed && materialColumnsEvidence && (result.fullName || '').includes('material-requests-list.spec.ts')) {
+      const evidence=JSON.parse(fs.readFileSync(path.join(directory,materialColumnsEvidence.source),'utf8'));
+      if(evidence.afterResetChecked===true&&evidence.headerVisibleAfterReset===false&&evidence.restoredAfterSubmit===true){
+        markdown='**Title:** [Material Requests] Optimize Reset restores selection but does not restore the Description column\n\n**Module:** Finance / Purchase / Material Requests\n**Type:** UI / Column visibility synchronization\n**Severity:** Medium\n**Priority:** Medium\n\n**Steps to Reproduce:**\n\n1. Open Material Requests with Description visible.\n2. Open Optimize, uncheck Description and click Submit.\n3. Reopen Optimize and click Reset.\n4. Inspect the table, then reopen Optimize and inspect Description.\n5. Click Submit without changing the restored selection.\n\n**Actual Result:**\n\n- Description remains hidden in the table after Reset.\n- Reopening Optimize shows Description already checked.\n- Clicking Submit restores the column.\n\n**Expected Result:**\n\n- Reset should apply the restored column selection to the table consistently.\n\n**Evidence:**\n\n- Supplementary manual browser inspection: material-columns-reset JSON and material-optimize-reset screenshot.\n- Original failed test status and trace are preserved.\n';
+      }
     }
     if (failed) markdown = formatBugReport(markdown, markdown.includes('**Type:** Execution / Loading / Automation'));
     if (diagnostics.length) {

@@ -2,6 +2,7 @@ import {test,expect,Page} from '../../../helpers/test';
 import {login} from '../../../helpers/auth';
 import {mkdir,stat} from 'node:fs/promises';
 import {minorUnits} from '../../helpers/decimal';
+import {openAccountingList} from '../../helpers/accounting-ui';
 
 const route='/en/finance/accounting/journal-items';
 const endpoint='/finance/journal_entry_items?';
@@ -13,12 +14,10 @@ async function rows(page:Page){
  return table.locator('tbody tr').evaluateAll((elements,heads)=>elements.map(element=>Array.from(element.querySelectorAll('td')).map(cell=>(cell as HTMLElement).innerText.replace(/\s+/g,' ').trim())).filter(cells=>cells.length===heads.length).map(cells=>Object.fromEntries(heads.map((h,i)=>[h,cells[i]]))),headers);
 }
 async function open(page:Page){
- const response=page.waitForResponse(r=>r.request().method()==='GET'&&r.url().includes(endpoint));
- await page.goto(route);const result=await response;expect(result.ok()).toBeTruthy();
- const body=await result.json();
+ const data=await openAccountingList(page,route,'/finance/journal_entry_items');
  await expect(page.getByRole('table')).toBeVisible();
  await expect.poll(async()=>(await rows(page)).length).toBeGreaterThan(0);
- return body.data;
+ return data;
 }
 async function search(page:Page,value:string){
  const response=page.waitForResponse(r=>r.url().includes(endpoint)&&r.url().includes(encodeURIComponent(value)));

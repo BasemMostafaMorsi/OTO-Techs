@@ -1,10 +1,11 @@
 import { test, expect } from '../../helpers/test';
 import { login } from '../../helpers/auth';
+import { openList } from '../../helpers/open-list';
 
 test.describe('User Management - Employees', () => {
   test.beforeEach(async ({ page }) => {
     await login(page);
-    await page.goto('/en/users/employees');
+    await openList(page, '/en/users/employees', '/sales/employees');
   });
 
   test('@smoke employee list, statistics, and actions load successfully', async ({ page }) => {

@@ -48,7 +48,21 @@ export async function login(page: Page) {
 
   await emailField.fill(email);
   await passwordField.fill(password);
+  const authentication = page.waitForResponse(response =>
+    response.request().method() === 'POST' && new URL(response.url()).pathname === '/api/v1.0/login',
+    { timeout: 30_000 }).then(response => ({ status: response.status(), retryAfter: response.headers()['retry-after'] }),
+      () => undefined);
   await page.getByRole('button', { name: /login|sign in|دخول|تسجيل الدخول/i }).click();
+
+  const result = await authentication;
+  if (result && result.status >= 400) {
+    await test.info().attach('authentication-response', {
+      body: JSON.stringify(result), contentType: 'application/json',
+    });
+    throw new Error(result.status === 429
+      ? `Authentication rate limited (HTTP 429). Retry-After: ${result.retryAfter ?? 'not provided'}. Business scenario did not start.`
+      : `Authentication failed (HTTP ${result.status}); business scenario did not start.`);
+  }
 
   await expect(page).not.toHaveURL(/\/login(?:\?|$)/, { timeout: 30_000 });
   // A changed URL alone does not mean the authenticated application has mounted.

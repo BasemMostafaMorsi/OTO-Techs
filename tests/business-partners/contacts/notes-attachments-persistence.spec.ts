@@ -1,10 +1,11 @@
+import {contactName, openContacts, openContactCreate} from './contact-ui';
 import path from 'node:path';
 import { mkdir } from 'node:fs/promises';
 import { test, expect, Page } from '../../helpers/test';
 import { login } from '../../helpers/auth';
 
 async function deleteOwnContact(page: Page, id: number, name: string) {
-  await page.goto('/en/contacts/contacts');
+  await openContacts(page);
   const response = page.waitForResponse(r => {
     const url = new URL(r.url());
     return r.request().method()==='GET' && url.pathname.endsWith('/sales/customers') &&
@@ -32,9 +33,9 @@ for (const variant of ['note','attachment'] as const) {
     await mkdir('artifacts/business-partners',{recursive:true});
     await login(page);
     try {
-      await page.goto('/en/contacts/contacts/create?tab=attachments');
+      await openContactCreate(page,true);
       await page.getByRole('radio',{name:'Commercial',exact:true}).check();
-      await page.getByRole('textbox',{name:'Name *',exact:true}).fill(name);
+      await contactName(page).fill(name);
       if (variant==='note') {
         await page.getByPlaceholder('Notes',{exact:true}).fill(note);
         await expect(page.getByPlaceholder('Notes',{exact:true})).toHaveValue(note);
@@ -47,6 +48,16 @@ for (const variant of ['note','attachment'] as const) {
         const image=page.getByRole('main').locator('img[src*="/attachments/"]').first();
         await expect(image,'Uploaded image preview').toBeVisible();
         attachmentURL=await image.getAttribute('src');
+      }
+      // Customer-type initialization may reset fields entered immediately after check().
+      // Restore only unsaved setup values before the single Save action.
+      const nameField = contactName(page);
+      await nameField.fill(name);
+      await nameField.blur();
+      await expect(nameField).toHaveValue(name);
+      if (variant === 'note') {
+        await page.getByPlaceholder('Notes',{exact:true}).fill(note);
+        await expect(page.getByPlaceholder('Notes',{exact:true})).toHaveValue(note);
       }
       const saving=page.waitForResponse(r=>r.request().method()==='POST'&&r.url().endsWith('/sales/customers'));
       await page.getByRole('button',{name:'Save',exact:true}).click();

@@ -1,11 +1,12 @@
 import {test,expect} from '../../../helpers/test';
 import {login} from '../../../helpers/auth';
 import {mkdir} from 'node:fs/promises';
+import {openAccountingList} from '../../helpers/accounting-ui';
 
 for(const flow of ['Operating Activities','Investing Activities'])test(`Cash flow retains only ${flow}`,async({page},info)=>{
  test.setTimeout(60000);await login(page);
  const wait=()=>page.waitForResponse(r=>r.request().method()==='GET'&&new URL(r.url()).pathname==='/api/v1.0/finance/accounts'&&new URL(r.url()).searchParams.has('cashflow_id'));
- await page.goto('/en/finance/accounting/accounts');
+ await openAccountingList(page,'/en/finance/accounting/accounts','/finance/accounts');
  await page.getByRole('button',{name:'Filter',exact:true}).click();
  await page.getByRole('combobox',{name:'Cash flow',exact:true}).click();
  await page.getByRole('option',{name:flow,exact:true}).click();

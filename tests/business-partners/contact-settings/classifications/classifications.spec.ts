@@ -1,4 +1,5 @@
 import {openList} from '../../../helpers/open-list';
+import {selectSearchOption} from '../../../helpers/select-search-option';
 ﻿/// <reference types="node" />
 import {test,expect,Page} from '../../../helpers/test';
 import {login} from '../../../helpers/auth';
@@ -11,7 +12,7 @@ async function open(page: Page) { return openList(page, base, api); }
 async function search(page:Page,value:string){
  const p=page.waitForResponse(r=>r.request().method()==='GET'&&r.url().includes(api+'?')&&r.url().includes(encodeURIComponent(value)));await page.getByPlaceholder('Search',{exact:true}).fill(value);expect((await p).ok()).toBeTruthy();
 }
-async function select(page:Page,field:string,value:string){await page.getByRole('combobox',{name:new RegExp('^'+field)}).click();await page.getByRole('option',{name:value,exact:true}).click();}
+async function select(page:Page,field:string,value:string){await page.getByRole('combobox',{name:new RegExp('^'+field)}).click();await page.getByRole('option',{name:value==='Inactive'?/^In\s*Active$/i:value,exact:true}).click();}
 async function create(page:Page,name:string){
  await open(page);await page.getByRole('button',{name:'Create',exact:true}).click();await nameField(page).fill(name);await page.getByRole('dialog').locator('[name=description]').fill('QA description '+name);
  const p=page.waitForResponse(r=>r.request().method()==='POST'&&r.url().endsWith(api));await page.getByRole('dialog').getByRole('button',{name:'Submit',exact:true}).click();const response=await p,body=await response.json();
@@ -26,7 +27,7 @@ async function cleanup(page:Page,id:string,name:string){
 async function complete(page:Page){
  const counter=page.getByRole('button',{name:/^\d+\/\d+$/}),counts=async()=>(await counter.innerText()).split('/').map(Number);const total=(await counts())[1];
  for(let i=0;(await counts())[0]<total&&i<100;i++){const previous=(await counts())[0];await page.getByRole('table').evaluate(table=>{let p=table.parentElement;while(p&&p.scrollHeight<=p.clientHeight)p=p.parentElement;const e=p||document.scrollingElement;if(e)e.scrollTop=e.scrollHeight;});await expect.poll(async()=>(await counts())[0]).toBeGreaterThan(previous);}
- await expect(page.getByRole('table').locator('tbody tr')).toHaveCount(total);return total;
+ await expect(page.getByRole('table').locator('tbody tr').filter({has:page.locator('input.MuiSwitch-input')})).toHaveCount(total);return total;
 }
 test.beforeEach(async({page})=>{test.setTimeout(150_000);await mkdir('artifacts/business-partners/contact-settings/classifications',{recursive:true});await login(page);});
 test.afterEach(async({page},info)=>{const path=`artifacts/business-partners/contact-settings/classifications/${info.title.replace(/[^a-z0-9]+/gi,'-')}.png`;await page.screenshot({path,fullPage:true});await info.attach('classification-screen',{path,contentType:'image/png'});});
@@ -46,7 +47,7 @@ test('@classifications create edit name and description persist after reload',as
 for(const screen of ['customers','vendors']){
  test(`@classifications saved classification can be selected on ${screen} form`,async({page})=>{
   const name=`CLASS-E2E-${screen}-${Date.now()}`;let id:string|undefined;
-  try{id=await create(page,name);await page.goto(`/en/contacts/${screen}/create`);await page.getByRole('combobox',{name:'Classification',exact:true}).click();const option=page.getByRole('option').filter({hasText:name});await expect(option).toBeVisible();await option.click();await expect(page.getByRole('combobox',{name:'Classification',exact:true})).toHaveValue(name);}
+  try{id=await create(page,name);await page.goto(`/en/contacts/${screen}/create`);await selectSearchOption(page,page.getByRole('combobox',{name:'Classification',exact:true}),name);}
   finally{if(id)await cleanup(page,id,name);}
  });
 }
@@ -67,16 +68,16 @@ for(const status of ['Active','Inactive']){
  test(`@classifications status filter and reset: ${status}`,async({page})=>{
   const name=`CLASS-E2E-FILTER-${Date.now()}`;let id:string|undefined;
   try{id=await create(page,name);await locate(page,id,name);if(status==='Inactive'){await row(page,id).locator('input.MuiSwitch-input').click();await expect(row(page,id).locator('input.MuiSwitch-input')).not.toBeChecked();await page.reload();await expect(row(page,id).locator('input.MuiSwitch-input')).not.toBeChecked();}
-   const baseline=await open(page);await complete(page);const original=await page.getByRole('table').locator('tbody tr').allTextContents();await page.getByRole('button',{name:'Filter',exact:true}).click();await select(page,'Status',status);
+   const baseline=await open(page);await complete(page);const original=await page.getByRole('table').locator('tbody tr').filter({has:page.locator('input.MuiSwitch-input')}).allTextContents();await page.getByRole('button',{name:'Filter',exact:true}).click();await select(page,'Status',status);
    const p=page.waitForResponse(r=>r.url().includes(api+'?'));await page.getByRole('button',{name:'Submit',exact:true}).click();const data=(await (await p).json()).data;await expect(page.getByRole('button',{name:new RegExp(`^\\d+/${data.meta.total}$`)})).toBeVisible();await expect(row(page,id)).toBeVisible();await complete(page);
    const toggles=page.getByRole('table').locator('tbody input.MuiSwitch-input');expect(await toggles.count()).toBeGreaterThan(0);for(const toggle of await toggles.all())await expect(toggle).toBeChecked({checked:status==='Active'});
-   await page.getByRole('button',{name:'Filter',exact:true}).click();await page.getByRole('button',{name:'Reset',exact:true}).click();await expect(page.getByRole('button',{name:new RegExp(`^\\d+/${baseline.meta.total}$`)})).toBeVisible();await complete(page);await expect.poll(()=>page.getByRole('table').locator('tbody tr').allTextContents()).toEqual(original);
+   await page.getByRole('button',{name:'Filter',exact:true}).click();await page.getByRole('button',{name:'Reset',exact:true}).click();await expect(page.getByRole('button',{name:new RegExp(`^\\d+/${baseline.meta.total}$`)})).toBeVisible();await complete(page);await expect.poll(()=>page.getByRole('table').locator('tbody tr').filter({has:page.locator('input.MuiSwitch-input')}).allTextContents()).toEqual(original);
   }finally{if(id)await cleanup(page,id,name);}
  });
 }
 test('@classifications list IDs search reset and download',async({page},info)=>{
  const pages=new Map<number,string[]>(),pending:Promise<void>[]=[];page.on('response',r=>{if(r.ok()&&r.request().method()==='GET'&&r.url().includes(api+'?'))pending.push(r.json().then(b=>{pages.set(b.data.meta.current_page,b.data.collection.map((x:{id:number})=>String(x.id)));}));});
- const data=await open(page);const total=await complete(page);await Promise.all(pending);const ids=await page.getByRole('table').locator('tbody tr').evaluateAll(es=>es.map(e=>e.textContent?.match(/#(\d+)/)?.[1]));expect(new Set(ids).size).toBe(total);expect(ids.slice().sort()).toEqual([...pages.values()].flat().sort());await info.attach('all-classification-ids',{body:JSON.stringify({total,ids}),contentType:'application/json'});
+ const data=await open(page);const total=await complete(page);await Promise.all(pending);const ids=await page.getByRole('table').locator('tbody tr').filter({has:page.locator('input.MuiSwitch-input')}).evaluateAll(es=>es.map(e=>e.textContent?.match(/#(\d+)/)?.[1]));expect(new Set(ids).size).toBe(total);expect(ids.slice().sort()).toEqual([...pages.values()].flat().sort());await info.attach('all-classification-ids',{body:JSON.stringify({total,ids}),contentType:'application/json'});
  await search(page,`NO-CLASSIFICATION-${Date.now()}`);await expect(page.getByRole('button',{name:'0/0',exact:true})).toBeVisible();await search(page,'');await expect(page.getByRole('button',{name:new RegExp(`^\\d+/${data.meta.total}$`)})).toBeVisible();
  const downloads:Download[]=[];page.on('download',download=>downloads.push(download));const p=page.waitForResponse(r=>new URL(r.url()).pathname===`/api/v1.0${api}/export`);
  await page.getByRole('button',{name:'Export',exact:true}).click();const response=await p;

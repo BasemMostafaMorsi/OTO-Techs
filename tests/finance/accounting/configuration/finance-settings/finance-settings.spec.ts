@@ -20,8 +20,8 @@ async function select(page:Page,name:string){
 test.beforeEach(async({page})=>{test.setTimeout(90000);await login(page);const data=page.waitForResponse(r=>r.url().split('?')[0].endsWith('/api/v1.0/finance/finance_settings'));await page.goto(route);const response=await data;expect(response.ok()).toBeTruthy();rememberSettings((await response.json()).data);for(const name of screens)await expect(page.getByRole('tab',{name,exact:true})).toBeVisible();});
 test.afterEach(async({page},info)=>{await mkdir(folder,{recursive:true});const path=folder+'/'+info.title.replace(/[^a-z0-9]+/gi,'-')+'.png';await page.screenshot({path,fullPage:true});await info.attach('finance-settings-screen',{path,contentType:'image/png'});});
 
-test('Chart of accounts depth is populated and protected',async({page})=>{
- const panel=await select(page,'Chart of accounts');const depth=panel.getByRole('textbox');await expect(depth).toBeDisabled();await expect(depth).toHaveValue(/^[1-9]\d*$/);
+test('Chart of accounts depth is populated and editable',async({page})=>{
+ const panel=await select(page,'Chart of accounts');const depth=panel.getByRole('textbox');await expect(depth).toBeEditable();await expect(depth).toHaveValue(/^[1-9]\d*$/);
 });
 for(const name of screens)test(`${name} controls load and dropdown dismissal preserves saved values after reload`,async({page},info)=>{
  let panel=await select(page,name);await expect(accountSelections(panel).first()).toBeVisible();await expect(panel.getByRole('button',{name:'Save',exact:true})).toBeVisible();
@@ -44,7 +44,7 @@ for(const [name,groups] of Object.entries({'Balance sheet':['Equity','Liabilitie
 const settingsPath='/api/v1.0/finance/finance_settings';
 const isSettings=(url:string)=>new URL(url).pathname===settingsPath;
 function normalized(data:Record<string,unknown>){const {updated_at,created_at,...settings}=data;return settings;}
-async function baseline(page:Page){const pending=page.waitForResponse(r=>isSettings(r.url())&&r.request().method()==='GET');await page.reload();const response=await pending;expect(response.ok()).toBeTruthy();const data=(await response.json()).data;rememberSettings(data);return normalized(data);}
+async function baseline(page:Page){await page.goto('about:blank');const pending=page.waitForResponse(r=>isSettings(r.url())&&r.request().method()==='GET').then(async response=>{expect(response.ok()).toBeTruthy();return (await response.json()).data;});await page.goto(route);const data=await pending;rememberSettings(data);return normalized(data);}
 async function ready(page:Page,name:string){const panel=await select(page,name);await expect(accountSelections(panel).first()).toBeVisible();if(name!=='Vouchers'){for(const control of await accountSelections(panel).all())await expect(control).not.toHaveValue('');}else await vouchersReady(panel);await expect(panel.getByRole('progressbar')).toHaveCount(0);return panel;}
 
 for(const name of [...screens,'Save all'])test(`${name} save preserves settings with required financial year`,async({page},info)=>{

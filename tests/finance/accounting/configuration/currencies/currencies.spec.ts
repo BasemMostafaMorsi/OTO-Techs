@@ -1,13 +1,14 @@
+import {accountingField, openAccountingList} from '../../../helpers/accounting-ui';
 import {test,expect,Page} from '../../../../helpers/test';
 import {login} from '../../../../helpers/auth';
 import {mkdir,writeFile} from 'node:fs/promises';
 const base='/en/finance/accounting/configuration/currencies',api='/api/v1.0/currencies';
 const folder='artifacts/finance/accounting/configuration/currencies';
-const field=(p:Page,name:string)=>p.getByRole('textbox',{name:name+' *',exact:true});
+const field=(p:Page,name:string)=>accountingField(p,name+' *');
 const row=(p:Page,name:string)=>p.getByRole('row').filter({has:p.getByText(name,{exact:true})});
 const action=(p:Page,name:string,icon:string)=>row(p,name).getByRole('button').filter({has:p.locator('i.tabler-'+icon)});
 function response(p:Page,method:string,path=api){return p.waitForResponse(r=>r.request().method()===method&&new URL(r.url()).pathname===path);}
-async function open(p:Page){const pending=response(p,'GET');await p.goto(base);expect((await pending).ok()).toBeTruthy();await expect(p.getByRole('button',{name:'Create',exact:true})).toBeVisible();}
+async function open(p:Page){await openAccountingList(p,base,api.replace('/api/v1.0',''));await expect(p.getByRole('button',{name:'Create',exact:true})).toBeVisible();}
 async function fill(p:Page,name:string,symbol='T',code='XTS'){await field(p,'Currency name').fill(name);await field(p,'Symbol').fill(symbol);await field(p,'Short key').fill(code);}
 test.beforeEach(async({page})=>{test.setTimeout(90000);await login(page);await open(page);});
 test.afterEach(async({page},info)=>{await mkdir(folder,{recursive:true});const path=folder+'/'+info.title.replace(/[^a-z0-9]+/gi,'-')+'.png';await page.screenshot({path,fullPage:true});await info.attach('currency-screen',{path,contentType:'image/png'});});

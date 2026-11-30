@@ -1,3 +1,4 @@
+import {openAccountingCreate,openAccountingList} from '../../helpers/accounting-ui';
 import {test,expect} from '../../../helpers/test';
 import {login} from '../../../helpers/auth';
 import {mkdir} from 'node:fs/promises';
@@ -10,7 +11,7 @@ test('@finance ACC-01 ACC-03 ACC-04 journal draft validates, posts and unposts w
   await mkdir('artifacts/finance',{recursive:true});
   await login(page);
   try {
-    await page.goto('/en/finance/accounting/journal-entries/create');
+    await openAccountingCreate(page,'/en/finance/accounting/journal-entries','/finance/journal_entries');
     await page.getByPlaceholder('MM/DD/YYYY',{exact:true}).fill(new Intl.DateTimeFormat('en-US',{month:'2-digit',day:'2-digit',year:'numeric',timeZone:'Africa/Cairo'}).format(new Date()));
     await page.locator('input[name=ref]').fill(reference);
     await page.locator('textarea[name=description]').fill(description);

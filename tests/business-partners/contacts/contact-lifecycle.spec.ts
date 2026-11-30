@@ -1,3 +1,4 @@
+import {contactName, openContacts, openContactCreate} from './contact-ui';
 import { test, expect, Page } from '../../helpers/test';
 import { login } from '../../helpers/auth';
 
@@ -11,7 +12,7 @@ async function searchContacts(page: Page, query: string) {
         url.pathname.endsWith('/sales/customers') &&
         [...url.searchParams.values()].some(value => value.includes(query));
     }),
-    page.getByPlaceholder('Search').fill(query),
+    page.getByPlaceholder('Search',{exact:true}).fill(query),
   ]);
 }
 
@@ -28,10 +29,10 @@ test.describe('Business Partners - Contact lifecycle', () => {
     const mobile = `010${suffix}`.slice(0, 11);
 
     await login(page);
-    await page.goto('/en/contacts/contacts/create');
+    await openContactCreate(page);
 
     await page.getByRole('radio', { name: 'Commercial' }).check();
-    await page.getByRole('textbox', { name: 'Name *' }).fill(originalName);
+    await contactName(page).fill(originalName);
     await page.getByRole('textbox', { name: 'Mobile number' }).first().fill(mobile);
     await page.getByRole('textbox', { name: 'Email' }).first().fill(email);
 
@@ -39,7 +40,7 @@ test.describe('Business Partners - Contact lifecycle', () => {
     await expect(page.getByText(/contact created successfully/i)).toBeVisible();
     await page.waitForURL(/\/contacts\/contacts(?:\?|$)/);
 
-    await page.goto('/en/contacts/contacts');
+    await openContacts(page);
     await searchContacts(page, originalName);
     const createdRow = page.getByRole('row').filter({ hasText: originalName });
     await expect(createdRow).toContainText(originalName);
@@ -56,7 +57,7 @@ test.describe('Business Partners - Contact lifecycle', () => {
       await expect(preview).toContainText(mobile);
       await expect(preview).toContainText('Commercial');
 
-      await page.goto('/en/contacts/contacts');
+      await openContacts(page);
       const downloadPromise = page.waitForEvent('download', { timeout: 15_000 });
       await page.getByRole('button', { name: 'Export', exact: true }).click();
       const download = await downloadPromise;
@@ -104,20 +105,20 @@ test.describe('Business Partners - Contact lifecycle', () => {
           .toBeTruthy();
       });
 
-      await page.goto('/en/contacts/contacts');
+      await openContacts(page);
       await searchContacts(page, originalName);
       const rowForEdit = page.getByRole('row').filter({ hasText: originalName });
       await expect(rowForEdit).toBeVisible();
       await rowForEdit.getByLabel('more').click();
       await page.getByRole('menuitem', { name: 'Edit' }).click();
 
-      await expect(page.getByRole('textbox', { name: 'Name *' })).toHaveValue(originalName);
+      await expect(contactName(page)).toHaveValue(originalName);
       // Allow delayed form initialization to settle before editing (user-requested recheck).
       await page.waitForTimeout(2000);
-      await page.getByRole('textbox', { name: 'Name *' }).fill(updatedName);
-      await page.getByRole('textbox', { name: 'Name *' }).press('Tab');
-      await expect(page.getByRole('textbox', { name: 'Name *' })).toHaveValue(updatedName);
-      const displayedName = await page.getByRole('textbox', { name: 'Name *' }).inputValue();
+      await contactName(page).fill(updatedName);
+      await contactName(page).press('Tab');
+      await expect(contactName(page)).toHaveValue(updatedName);
+      const displayedName = await contactName(page).inputValue();
 
       const updateResponsePromise = page.waitForResponse(response =>
         response.request().method() === 'PUT' && response.url().endsWith(`/sales/customers/${contactId}`));
@@ -137,8 +138,8 @@ test.describe('Business Partners - Contact lifecycle', () => {
       await expect.soft(page.getByRole('main')).toContainText(updatedName);
       await test.info().attach('contact-updated-preview', { body: await page.screenshot(), contentType: 'image/png' });
 
-      await page.goto('/en/contacts/contacts');
-      await page.getByPlaceholder('Search').clear();
+      await openContacts(page);
+      await page.getByPlaceholder('Search',{exact:true}).clear();
       await page.getByRole('button', { name: 'Filter', exact: true }).click();
       for (const field of [
         'Rep',
@@ -165,7 +166,7 @@ test.describe('Business Partners - Contact lifecycle', () => {
       await page.getByRole('button', { name: 'Reset', exact: true }).click();
     } finally {
       // Cleanup targets the exact record created above, including after a failed assertion.
-      await page.goto('/en/contacts/contacts');
+      await openContacts(page);
       await searchContacts(page, contactId!);
       const rowForDelete = page.getByRole('row').filter({ has: page.getByText(`#${contactId}`, { exact: true }) });
       await expect(rowForDelete).toBeVisible();

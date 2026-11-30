@@ -6,6 +6,7 @@ test.describe('Authentication', () => {
     await login(page);
 
     await expect(page.getByText(/home|الرئيسية/i).first()).toBeVisible();
-    await expect(page.getByText(/system admin|مدير النظام/i).first()).toBeVisible();
+    // System admin is intentionally hidden; verify the supported navigation entry.
+    await expect(page.getByText('User management', { exact: true })).toBeVisible();
   });
 });

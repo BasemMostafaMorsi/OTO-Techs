@@ -1,3 +1,4 @@
+import {openAccountingCreate,openAccountingList} from '../../helpers/accounting-ui';
 import { test, expect, Page } from "../../../helpers/test";
 import { login } from "../../../helpers/auth";
 
@@ -13,7 +14,7 @@ async function search(page: Page, value: string) {
   expect((await response).ok()).toBeTruthy();
 }
 async function fillJournal(page: Page, reference: string, description: string) {
-  await page.goto(`${base}/create`);
+  await openAccountingCreate(page,base,'/finance/journal_entries');
   await page
     .getByPlaceholder("MM/DD/YYYY", { exact: true })
     .fill(
@@ -59,7 +60,7 @@ test("@finance @journal list pagination, unique records and empty search", async
   page,
 }, info) => {
   test.setTimeout(120_000);
-  await page.goto(base);
+  await openAccountingList(page,base,'/finance/journal_entries');
   const counter = page
     .getByRole("main")
     .getByRole("button", { name: /^\d+\/\d+$/ });
@@ -107,7 +108,7 @@ test("@finance @journal list pagination, unique records and empty search", async
 test("@finance @journal list export downloads successfully", async ({
   page,
 }, info) => {
-  await page.goto(base);
+  await openAccountingList(page,base,'/finance/journal_entries');
   await expect(page.getByRole("table")).toBeVisible();
   const downloadEvent = page.waitForEvent("download");
   await page.getByRole("button", { name: "Export", exact: true }).click();
@@ -134,7 +135,7 @@ for (const scenario of [
       if (r.method() === "POST" && r.url().endsWith("/finance/journal_entries"))
         writes.push(r.url());
     });
-    if (scenario === "required fields") await page.goto(`${base}/create`);
+    if (scenario === "required fields") await openAccountingCreate(page,base,'/finance/journal_entries');
     else
       await fillJournal(
         page,
@@ -238,7 +239,7 @@ test("@finance @journal draft edit, notes, search, delete confirmation and delet
       updated,
     );
     await expect(page.getByText("Draft", { exact: true })).toBeVisible();
-    await page.goto(base);
+    await openAccountingList(page,base,'/finance/journal_entries');
     await search(page, ref);
     const row = page.getByRole("row").filter({ hasText: updated });
     await expect(row).toHaveCount(1);
@@ -257,7 +258,7 @@ test("@finance @journal draft edit, notes, search, delete confirmation and delet
       body: page.url(),
       contentType: "text/plain",
     });
-    await page.goto(base);
+    await openAccountingList(page,base,'/finance/journal_entries');
     await search(page, ref);
     await expect(row).toHaveCount(1);
     await row.getByRole("button", { name: "more", exact: true }).click();
@@ -283,7 +284,7 @@ test("@finance @journal draft edit, notes, search, delete confirmation and delet
         .getByRole("button", { name: "Delete", exact: true })
         .click();
       expect((await deleted).ok()).toBeTruthy();
-      await page.goto(base);
+      await openAccountingList(page,base,'/finance/journal_entries');
       await search(page, ref);
       await expect(
         page.getByRole("row").filter({ hasText: description }),
@@ -319,7 +320,7 @@ test("@finance @journal multiline decimal totals recalculate", async ({
 
 for (const status of ["Draft", "Posted", "Unposted", "Canceled"]) {
   test(`@finance @journal status filter: ${status}`, async ({ page }, info) => {
-    await page.goto(base);
+    await openAccountingList(page,base,'/finance/journal_entries');
     await page.getByRole("button", { name: "Filter", exact: true }).click();
     await page.locator("input[name=status]").click();
     await page.getByRole("option", { name: status, exact: true }).click();

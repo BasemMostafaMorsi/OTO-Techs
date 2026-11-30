@@ -1,3 +1,6 @@
+import {costCenterType,costCenterMain,costCenterParentOption} from './cost-center-ui';
+import {accountingOption,openAccountingList} from './accounting-ui';
+import {costCenterParent,ensureCostCenterParent} from './accounting-data';
 import {test,expect,Page} from '../../helpers/test';
 import {login} from '../../helpers/auth';
 import {mkdir,stat} from 'node:fs/promises';
@@ -8,14 +11,15 @@ export function masterDataSuite(c:Config){
  const row=(p:Page,name:string)=>p.getByRole('row').filter({has:p.getByText(name,{exact:true})});
  const nameField=(p:Page)=>dialog(p).locator('[name=name]');
  const response=(p:Page,method:string,suffix='')=>p.waitForResponse(r=>r.request().method()===method&&new URL(r.url()).pathname===api+suffix);
- async function open(p:Page){await p.goto(base);await expect(p.getByRole('button',{name:/^\d+\/\d+$/})).toBeVisible();}
+ async function open(p:Page){await openAccountingList(p,base,api.replace('/api/v1.0',''));}
  async function search(p:Page,value:string){const pending=p.waitForResponse(r=>r.request().method()==='GET'&&new URL(r.url()).pathname===api&&(new URL(r.url()).searchParams.get('search')||'')===value);await p.getByPlaceholder('Search',{exact:true}).fill(value);expect((await pending).ok()).toBeTruthy();}
  async function locate(p:Page,name:string){await open(p);await search(p,name);await expect(row(p,name)).toBeVisible();return row(p,name);}
- async function choose(p:Page,placeholder:string,option:string){await dialog(p).getByPlaceholder(placeholder,{exact:true}).click();await p.getByRole('option',{name:option,exact:true}).click();}
+ async function choose(p:Page,placeholder:string,option:string){await dialog(p).getByPlaceholder(placeholder,{exact:true}).click();await accountingOption(p,option).click();}
  async function form(p:Page,name:string,num:string){
+  if(!c.account)await ensureCostCenterParent(p);
   await open(p);await p.getByRole('button',{name:'Create',exact:true}).click();
   if(c.account){await choose(p,'Account main','Cash 1111');await expect(dialog(p).getByPlaceholder('0',{exact:true})).toHaveValue('1111');await choose(p,'Debit / Credit','Debit');await choose(p,'Financial Statement Guidance','Cash In Hand');}
-  else{await p.getByRole('combobox',{name:'Cost center type',exact:true}).click();await p.getByRole('option',{name:'Secondary',exact:true}).click();await p.getByRole('combobox',{name:'Main cost center *',exact:true}).click();await p.getByRole('option',{name:'CC-E2E-INSPECT-20261008 987654',exact:true}).click();await expect(dialog(p).getByPlaceholder('0',{exact:true})).toHaveValue('987654');}
+  else{await costCenterType(p).click();await p.getByRole('option',{name:'Secondary',exact:true}).click();await costCenterMain(p).click();await costCenterParentOption(p,costCenterParent.name,costCenterParent.number).click();await expect(dialog(p).getByPlaceholder('0',{exact:true})).toHaveValue('987654');}
   if(c.account) await expect(dialog(p).locator('[name=single_account_number]')).not.toHaveValue(''); await dialog(p).locator('[name=single_account_number]').fill(num);await nameField(p).fill(name);await dialog(p).locator('[name=notes]').fill('QA note '+name);
  }
  async function create(p:Page,name:string,num=String(Date.now()).slice(-7)){await form(p,name,num);const pending=response(p,'POST');await dialog(p).getByRole('button',{name:'Submit',exact:true}).click();const r=await pending,body=await r.json();await test.info().attach('create-response',{body:JSON.stringify({status:r.status(),body}),contentType:'application/json'});expect(r.ok(),body.message).toBeTruthy();expect(body.data?.id).toBeTruthy();await expect(dialog(p)).toBeHidden();return {id:String(body.data.id),name,num,number:String(body.data.account_number)};}
@@ -41,7 +45,7 @@ export function masterDataSuite(c:Config){
  test('deactivate reactivate persist after reload',async({page})=>owned(page,async r=>{for(const checked of [false,true]){const target=await locate(page,r.name),toggle=target.locator('input.MuiSwitch-input');await expect(toggle).toBeChecked({checked:!checked});await toggle.click();await expect(toggle).toBeChecked({checked});await expect((await locate(page,r.name)).locator('input.MuiSwitch-input')).toBeChecked({checked});}}));
  for(const status of ['Active','Inactive'])test('status filter and reset '+status,async({page})=>owned(page,async r=>{
   await locate(page,r.name);if(status==='Inactive'){await row(page,r.name).locator('input.MuiSwitch-input').click();await expect(row(page,r.name).locator('input.MuiSwitch-input')).not.toBeChecked();}
-  await page.getByRole('button',{name:'Filter',exact:true}).click();await page.getByRole('combobox',{name:'Status',exact:true}).click();await page.getByRole('option',{name:status,exact:true}).click();const pending=response(page,'GET');await page.getByRole('button',{name:'Submit',exact:true}).click();expect((await pending).ok()).toBeTruthy();await expect(row(page,r.name)).toBeVisible();await expect(row(page,r.name).locator('input.MuiSwitch-input')).toBeChecked({checked:status==='Active'});
+  await page.getByRole('button',{name:'Filter',exact:true}).click();await page.getByRole('combobox',{name:'Status',exact:true}).click();await accountingOption(page,status).click();const pending=response(page,'GET');await page.getByRole('button',{name:'Submit',exact:true}).click();expect((await pending).ok()).toBeTruthy();await expect(row(page,r.name)).toBeVisible();await expect(row(page,r.name).locator('input.MuiSwitch-input')).toBeChecked({checked:status==='Active'});
   await page.getByRole('button',{name:'Filter',exact:true}).click();await page.getByRole('button',{name:'Reset',exact:true}).click();await expect(row(page,r.name)).toBeVisible();
  }));
  test('tree exposes owned record and hierarchy',async({page})=>owned(page,async r=>{await open(page);await page.getByRole('button',{name:'Tree',exact:true}).click();await page.getByRole('button',{name:'Expand all',exact:true}).click();await expect(page.getByText(new RegExp(r.name)).last()).toBeVisible();await page.getByRole('button',{name:'Collapse all',exact:true}).click();}));
@@ -59,8 +63,8 @@ export function masterDataSuite(c:Config){
    await choose(page,'Account main','Cash 1111');await expect(dialog(page).locator('[name=single_account_number]')).not.toHaveValue('');await nameField(page).fill(c.prefix+'-UNSAVED');await choose(page,'Debit / Credit','Debit');
    await dialog(page).getByRole('button',{name:'Submit',exact:true}).click();await expect(dialog(page).getByText('Financial statement guidance is required',{exact:true})).toBeVisible();
   }else{
-   await page.getByRole('combobox',{name:'Cost center type',exact:true}).click();await page.getByRole('option',{name:'Secondary',exact:true}).click();await dialog(page).getByRole('button',{name:'Submit',exact:true}).click();
-   await expect(page.getByRole('combobox',{name:'Main cost center *',exact:true})).toHaveAttribute('aria-invalid','true');
+   await costCenterType(page).click();await page.getByRole('option',{name:'Secondary',exact:true}).click();await dialog(page).getByRole('button',{name:'Submit',exact:true}).click();
+   await expect(costCenterMain(page)).toHaveAttribute('aria-invalid','true');
   }
  }); test('@additional attachment persists after save and reopen',async({page})=>owned(page,async r=>{
   await edit(page,r.name);await dialog(page).locator('input[type=file]').setInputFiles('tests/fixtures/contact-proof.png');

@@ -1,5 +1,17 @@
 # Luxora test workflow
 
+## Efficient execution
+
+- Resume from `CODEX_PROGRESS.md`; inspect only the active module and direct dependencies. Reuse helpers/fixtures; avoid unrelated refactors and duplicate code.
+- Do not reread unchanged files or scan the repository unnecessarily. Exclude dependencies, `.git`, generated reports, build/coverage outputs, screenshots/videos/traces and large JSON/logs from routine context. Read only relevant failure evidence when needed; Git ignores do not enforce context exclusion.
+- Complete identified scenarios before execution. Never run the full suite without an explicit request. Preserve assertions, coverage and actual failures; do not skip defects to obtain green results.
+- Local targeted runs: `npm run test:local -- tests/<module-or-file> --workers=1`; use two workers only for independent data. The opt-in local config uses dot + Allure, zero retries, failure-only trace/screenshots and no video. Existing CI/regression config remains authoritative.
+- Diagnose from the relevant error and direct dependencies; apply minimal fixes and rerun affected tests only. Limit debugging to two attempts per issue, then record the blocker and continue independent work. Distinguish application, automation, data, auth, environment and network failures.
+- Keep terminal output and responses concise. Never dump full DOM/API bodies, large reports or secrets; preserve full artifacts for targeted diagnosis. No unnecessary code, screenshots or documentation.
+- Update the short progress checkpoint only after meaningful progress. Report changes, validation and remaining blockers without repeating prior analysis. Do not claim to change user-controlled model settings.
+
+- User confirmation (2026-11-26): The System admin sidebar entry is intentionally hidden on kkk.ototechs.com, including for Super admin. Do not require that navigation label or report its absence as a bug. Preserve authentication, User management navigation, and dedicated permissions coverage.
+
 - User confirmation (2026-10-27): Financial Period Year was recently added. Select the configured year (or current Cairo year when unset) before Finance Settings Save / Save all, then verify persistence. Do not classify the old missing-year setup as an application bug.
 
 - User confirmation (2026-10-27): Employee Preview opening the editable employee form is accepted behavior. Do not require a read-only destination or classify this navigation as a bug. Preserve verification of the selected employee data and saved edits.
@@ -72,3 +84,7 @@
 - User confirmation (2026-10-12): Deleting a Currency keeps it visible and sets
   its status to Inactive. Verify the inactive status after reload; do not require
   disappearance or report retained visibility as a bug.
+
+- User confirmation (2026-11-09): Purchase Orders required-field validation is sequential via toast notifications (first: Please select a vendor). Do not require simultaneous inline errors or aria-invalid=true. Fill each missing field and verify the next notification; keep invalid-creation prevention checks.
+
+- User confirmation (2026-11-29): Chart of accounts depth is intentionally editable. Verify an editable field populated with a positive integer; do not require disabled state or report editability as a bug.

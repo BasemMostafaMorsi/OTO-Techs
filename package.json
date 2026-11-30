@@ -7,6 +7,7 @@
     "clean:test-results": "node scripts/clean-test-results.cjs",
     "test:ci": "node scripts/test-ci.cjs",
     "test": "node scripts/run-playwright-with-allure.cjs",
+    "test:local": "node scripts/test-local.cjs",
     "test:smoke": "node scripts/run-playwright-with-allure.cjs --grep @smoke",
     "test:headed": "node scripts/run-playwright-with-allure.cjs --headed",
     "test:debug": "node scripts/run-playwright-with-allure.cjs --debug",
@@ -21,5 +22,8 @@
     "@types/node": "^22.20.4",
     "allure-commandline": "^2.46.1",
     "allure-playwright": "^3.12.2"
+  },
+  "dependencies": {
+    "healwright": "^2.0.0"
   }
 }

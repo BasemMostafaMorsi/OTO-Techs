@@ -28,7 +28,7 @@ async function search(page: Page, value: string) {
 }
 async function select(page: Page, field: string, value: string) {
   await page.getByRole("combobox", { name: new RegExp("^" + field) }).click();
-  await page.getByRole("option", { name: value, exact: true }).click();
+  await page.getByRole("option", { name: value === "Inactive" ? /^In\s*Active$/i : value, exact: true }).click();
 }
 async function create(page: Page, name: string, type = "Individual") {
   await open(page);
