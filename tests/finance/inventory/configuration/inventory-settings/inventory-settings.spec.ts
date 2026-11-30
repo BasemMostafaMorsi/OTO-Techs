@@ -104,7 +104,7 @@ for(const [index,name] of tabs.entries())test(`${name}: special field create edi
   try{
     await panel.getByRole('button',{name:'Add',exact:true}).click();await fieldForm(page,owned,type,'No');
     await expect(fieldRow(panel,owned)).toHaveCount(1);await save(page,panel);panel=await open(page,name);
-    await expect(fieldRow(panel,owned).getByRole('cell').nth(1)).toHaveText(type.toLowerCase());
+    await expect(fieldRow(panel,owned).getByRole('cell').nth(1)).toHaveText(type); // App displays the type exactly as entered (Title Case), not lowercase.
     await expect(fieldRow(panel,owned).getByRole('cell').nth(2)).toHaveText('No');
     await fieldRow(panel,owned).getByRole('button').filter({has:page.locator('.tabler-edit')}).click();
     await page.getByRole('dialog').getByRole('textbox').fill(edited);

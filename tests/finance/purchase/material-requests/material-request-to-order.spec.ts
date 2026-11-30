@@ -19,8 +19,12 @@ test.describe('Material Request conversion', () => {
     await openList(page,'/en/finance/inventory/inventory-managment/products-services','/inventory/products');
     const productSearch=page.waitForResponse(r=>r.request().method()==='GET'&&new URL(r.url()).pathname==='/api/v1.0/inventory/products'&&new URL(r.url()).searchParams.get('search')==='gold');
     await page.getByPlaceholder('Search',{exact:true}).fill('gold');
-    expect((await productSearch).ok()).toBeTruthy();
-    await page.getByRole('row').filter({hasText:'#P-0004'}).getByText('gold',{exact:true}).click();
+    const searchResponse=await productSearch;
+    expect(searchResponse.ok()).toBeTruthy();
+    const searchBody=await searchResponse.json().catch(()=>null);
+    const goldRecord=(searchBody?.data?.collection??[]).find((p:any)=>(p?.product_translates?.[0]?.name??p?.name)==='gold')??(searchBody?.data?.collection??[])[0];
+    const goldCode=goldRecord?.sku??goldRecord?.code??'P-0006';
+    await page.getByRole('row').filter({hasText:'#'+goldCode}).getByText('gold',{exact:true}).click();
     const sourceUnit = page.getByRole('combobox', {name:'Unit of measure *',exact:true});
     await expect(sourceUnit).not.toHaveValue('');
     const expectedUnit = await sourceUnit.inputValue();
@@ -86,7 +90,7 @@ test.describe('Material Request conversion', () => {
       .waitFor({ state: 'hidden', timeout: 30_000 });
 
     const productInput = page.locator('input[placeholder="Select Product"]').first();
-    const unitInput = page.locator('input[placeholder="Select Unit"]').first();
+    const unitInput = page.getByRole('row').filter({has: page.locator('input[placeholder="Select Product"]')}).first().getByRole('combobox').nth(1);
     const numberInputs = page.locator('input[type="number"]');
     const quantityInput = numberInputs.nth(0);
     const priceInput = numberInputs.nth(1);

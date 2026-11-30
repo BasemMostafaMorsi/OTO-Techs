@@ -29,7 +29,7 @@ test('owned invoice draft create edit payment persistence cancel and confirm del
  await page.getByRole('combobox',{name:'Warehouse Name *',exact:true}).click();await page.getByRole('option').filter({hasText:/#1\s*$/}).click();
  await page.getByRole('combobox',{name:'Select Product',exact:true}).click();await page.getByRole('option').filter({hasNotText:'Create new'}).first().click();
  const row=page.getByRole('row').filter({has:page.getByRole('combobox',{name:'Select Product',exact:true})});
- await expect(row.getByRole('combobox',{name:'Select Unit',exact:true})).not.toHaveValue('');await row.getByRole('spinbutton').nth(0).fill('1');await row.getByRole('spinbutton').nth(2).fill('0');await row.getByRole('spinbutton').nth(2).blur();
+ await expect(row.getByRole('combobox').nth(1)).not.toHaveValue('');await row.getByRole('spinbutton').nth(0).fill('1');await row.getByRole('spinbutton').nth(2).fill('0');await row.getByRole('spinbutton').nth(2).blur();
  const note='INV-E2E-'+Date.now();await page.getByRole('tab',{name:'Sales',exact:true}).click();await page.getByRole('textbox',{name:'Write your notes',exact:true}).fill(note);
  const saved=page.waitForResponse(r=>new URL(r.url()).pathname.endsWith(endpoint)&&r.request().method()==='POST');saved.catch(()=>{});
  await page.getByRole('button',{name:'Submit',exact:true}).click();await page.getByRole('menuitem',{name:'Save as Draft',exact:true}).click();const response=await saved;const body=await response.json();
@@ -101,7 +101,7 @@ test('split payment types and amounts persist after draft save and reopen',async
  await page.getByRole('combobox',{name:'Warehouse Name *',exact:true}).click();await page.getByRole('option').filter({hasText:/#1\s*$/}).click();
  await page.getByRole('combobox',{name:'Select Product',exact:true}).click();await page.getByRole('option').filter({hasNotText:'Create new'}).first().click();
  const row=page.getByRole('row').filter({has:page.getByRole('combobox',{name:'Select Product',exact:true})});
- await expect(row.getByRole('combobox',{name:'Select Unit',exact:true})).not.toHaveValue('');await row.getByRole('spinbutton').nth(0).fill('1');await row.getByRole('spinbutton').nth(1).fill('100');await row.getByRole('spinbutton').nth(2).fill('0');await row.getByRole('spinbutton').nth(2).blur();
+ await expect(row.getByRole('combobox').nth(1)).not.toHaveValue('');await row.getByRole('spinbutton').nth(0).fill('1');await row.getByRole('spinbutton').nth(1).fill('100');await row.getByRole('spinbutton').nth(2).fill('0');await row.getByRole('spinbutton').nth(2).blur();
 
  await page.getByRole('tab',{name:'Payment methods',exact:true}).click();
  const amounts=page.getByRole('spinbutton',{name:'0',exact:true}),types=page.getByRole('combobox',{name:'Select Type',exact:true});

@@ -82,7 +82,7 @@ test('closing filter without submitting preserves list',async({page})=>{const {d
 test('add and remove unsaved order lines',async({page})=>{await create(page);await page.getByRole('button',{name:'New',exact:true}).click();await expect(lines(page)).toHaveCount(2);await lines(page).last().getByRole('cell').last().getByRole('button').click();await expect(lines(page)).toHaveCount(1);});
 test('product unit loads and decimal quantity price discount tax reconcile',async({page},info)=>{
   await create(page);await page.getByRole('combobox',{name:'Select Product',exact:true}).click();await page.getByRole('option').filter({hasNotText:'Create new'}).first().click();
-  const row=lines(page).first();await expect(row.getByRole('combobox',{name:'Select Unit',exact:true})).not.toHaveValue('');
+  const row=lines(page).first();await expect(row.getByRole('combobox').nth(1)).not.toHaveValue(''); // UOM combobox has no accessible name; it is the row's second combobox.
   await row.getByRole('spinbutton').nth(0).fill('2');await row.getByRole('spinbutton').nth(1).fill('0.1');await row.getByRole('spinbutton').nth(2).fill('0');await row.getByRole('spinbutton').nth(2).blur();
   const taxText=await row.getByRole('cell').nth(6).innerText();const percentage=taxText.match(/([\d.]+)%/);if(!percentage)expect(taxText).toMatch(/No tax/i);const rate=Number(percentage?.[1]||0);const expected=Math.round(0.2*(1+rate/100)*100)/100;
   await expect.poll(async()=>Number((await row.getByRole('cell').nth(7).innerText()).replace(/,/g,''))).toBe(expected);

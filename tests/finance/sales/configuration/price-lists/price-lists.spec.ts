@@ -30,9 +30,15 @@ test('item price addition and information persist across tabs without saving',as
  await page.locator('[name=budget]').fill('1000');
  const dates=page.getByPlaceholder('DD/MM/YYYY DD/MM/YYYY',{exact:true});
  await dates.click();
- const days=page.locator('.react-datepicker__day:not(.react-datepicker__day--disabled):not(.react-datepicker__day--outside-month)');
- await days.first().click();
- await days.first().click();
+ // The date input opens an rs-picker popup (not react-datepicker): days are
+ // gridcells named "DD Mon YYYY" and the popup has its own Submit.
+ const now=new Date();
+ const parts=new Intl.DateTimeFormat('en-US',{timeZone:'Africa/Cairo',day:'2-digit',month:'short',year:'numeric'}).formatToParts(now);
+ const pick=(k:string)=>parts.find(p=>p.type===k)?.value;
+ const day=page.getByRole('gridcell',{name:`${pick('day')} ${pick('month')} ${pick('year')}`,exact:true});
+ await day.click();await day.click();
+ await page.getByTestId('picker-popup').getByRole('button',{name:'Submit',exact:true}).click();
+ await expect(page.getByTestId('picker-popup')).toBeHidden();
  await expect(dates).not.toHaveValue('');
  const selectedDates=await dates.inputValue();
  await expect(page.getByPlaceholder('Name',{exact:true})).toHaveValue(name);

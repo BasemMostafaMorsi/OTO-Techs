@@ -12,7 +12,7 @@ async function warehouse(page: Page, name: string, value: string) {
 }
 async function product(page: Page) {
   await page.getByRole('combobox', {name: 'Choose product', exact: true}).click();
-  const option = page.getByRole('option').filter({hasText: 'gold'}).filter({hasText: 'P-0004'});
+  const option = page.getByRole('option').filter({hasText: 'gold'});
   await expect(option).toHaveCount(1);
   const [data] = await Promise.all([
     page.waitForResponse(r => r.request().method() === 'GET' && /\/inventory\/products\/[^/?]+$/.test(r.url()))

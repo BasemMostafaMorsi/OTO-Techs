@@ -104,9 +104,17 @@ export function accountingFilters(account:boolean){
   for(const choice of scenario.choices){
    if(choice.field==='Hide zero values')await page.getByRole('checkbox',{name:'Hide zero values',exact:true}).check();
    else if(choice.field==='Creation date'){
-    await page.getByRole('textbox',{name:'Creation date',exact:true}).click();
+    // Live filter panel (verified 2026-11-30): the Creation date range input has
+    // no accessible name — its only stable identifier is the placeholder.
+    // The picker is an rs-calendar: days are gridcells named "30 Nov 2026",
+    // not "Choose ..." options.
+    await page.getByPlaceholder('DD/MM/YYYY DD/MM/YYYY').click();
     const date=new Date(filterDate+'T12:00:00Z'),month=date.toLocaleDateString('en-US',{month:'long',timeZone:'UTC'}),day=date.getUTCDate(),year=date.getUTCFullYear();
-    const option=page.getByRole('option',{name:new RegExp('^Choose .*'+month+' '+day+'(?:st|nd|rd|th), '+year+'$')});await option.click();await option.click();
+    const option=page.getByRole('gridcell',{name:String(day).padStart(2,'0')+' '+month.slice(0,3)+' '+year,exact:true});await option.click();await option.click();
+    // The rs picker popup has its own Submit; confirm it first, or the filter
+    // panel's Submit resolves to 2 buttons (strict-mode violation).
+    await page.getByTestId('picker-popup').getByRole('button',{name:'Submit',exact:true}).click();
+    await expect(page.getByTestId('picker-popup')).toBeHidden();
    }else await select(page,choice.field,choice.field==='Creator'?fixtureCreator:choice.field==='Tags'?fixtureTags[choice.value==='tag1'?0:1]:choice.value!);
   }
   captured.set(page,[]);const pending=list(page);await page.getByRole('button',{name:'Submit',exact:true}).click();const first=await pending;const actual=await loadAll(page,first),expected=baseline.filter(r=>scenario.matches(r,filterDate));

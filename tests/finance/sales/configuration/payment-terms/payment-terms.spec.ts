@@ -11,7 +11,7 @@ async function open(page: Page) { return openList(page, base, api); }
 async function search(page:Page,value:string){
  const p=page.waitForResponse(r=>r.request().method()==='GET'&&new URL(r.url()).pathname==='/api/v1.0'+api&&r.url().includes(encodeURIComponent(value)));await page.getByPlaceholder('Search',{exact:true}).fill(value);expect((await p).ok()).toBeTruthy();
 }
-async function select(page:Page,field:string,value:string){await page.getByRole('combobox',{name:new RegExp('^'+field)}).click();await page.getByRole('option',{name:value,exact:true}).click();}
+async function select(page:Page,field:string,value:string){await page.getByRole('combobox',{name:new RegExp('^'+field)}).click();await page.getByRole('option',{name:value==='Inactive'?/^In\s*Active$/i:value,exact:true}).click();}
 async function create(page:Page,name:string){
  await open(page);await page.getByRole('button',{name:'Create',exact:true}).click();await nameField(page).fill(name);await page.getByRole('dialog').locator('[name=description]').fill('QA description '+name);
  await page.getByRole('dialog').getByRole('combobox').click();await page.getByRole('option',{name:'Cash',exact:true}).click();await page.getByRole('dialog').locator('[name=percentage_0]').fill('100');
@@ -33,7 +33,7 @@ test.beforeEach(async({page})=>{test.setTimeout(150_000);await mkdir('artifacts/
 test.afterEach(async({page},info)=>{const path=`artifacts/finance/sales/configuration/payment-terms/${info.title.replace(/[^a-z0-9]+/gi,'-')}.png`;await page.screenshot({path,fullPage:true});await info.attach('payment-term-screen',{path,contentType:'image/png'});});
 
 test('@payment-terms required name prevents submission',async({page})=>{
- await open(page);await page.getByRole('button',{name:'Create',exact:true}).click();const writes:string[]=[];page.on('request',r=>{if(r.method()==='POST'&&r.url().endsWith(api))writes.push(r.url());});await page.getByRole('dialog').getByRole('button',{name:'Submit',exact:true}).click();await expect(page.getByText('Name is required.',{exact:true})).toBeVisible();expect(writes).toEqual([]);
+ await open(page);await page.getByRole('button',{name:'Create',exact:true}).click();const writes:string[]=[];page.on('request',r=>{if(r.method()==='POST'&&r.url().endsWith(api))writes.push(r.url());});await page.getByRole('dialog').getByRole('button',{name:'Submit',exact:true}).click();await expect(page.getByText('Name is required',{exact:true})).toBeVisible();expect(writes).toEqual([]);
 });
 test('@payment-terms create edit name and description persist after reload',async({page},info)=>{
  const name=`PAY-E2E-LIFE-${Date.now()}`;let id:string|undefined;

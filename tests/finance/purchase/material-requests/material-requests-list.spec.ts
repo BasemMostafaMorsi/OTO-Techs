@@ -46,12 +46,22 @@ test('creation date range reconciles source records and Reset restores all pages
  }),baseline.map(x=>x.created_at));
  const selected=dates[0];const iso=`${selected.year}-${String(selected.month+1).padStart(2,'0')}-${String(selected.day).padStart(2,'0')}`;
  await page.getByRole('button',{name:'Filter',exact:true}).click();
- const input=page.getByPlaceholder('MM/DD/YYYY MM/DD/YYYY');await input.click();
- await page.locator('select.react-datepicker__year-select').selectOption(String(selected.year));
- await page.locator('select.react-datepicker__month-select').selectOption(String(selected.month));
+ const input=page.getByPlaceholder('MM/DD/YYYY - MM/DD/YYYY');await input.click();
+ // The date input opens an rs-picker popup (not react-datepicker): days are
+ // gridcells named "DD Mon YYYY"; the popup has its own Submit.
+ const popup=page.getByTestId('picker-popup');await expect(popup).toBeVisible();
+ const targetMonth=`${new Intl.DateTimeFormat('en-US',{month:'short'}).format(new Date(selected.year,selected.month,1))} ${selected.year}`;
+ for(let i=0;i<24;i++){
+  const shown=(await popup.locator('button[aria-label="Select month"]').first().innerText()).trim();
+  if(shown===targetMonth)break;
+  const shownDate=new Date(shown+' 1'),targetDate=new Date(selected.year,selected.month,1);
+  await popup.getByRole('button',{name:shownDate>targetDate?'Previous month':'Next month',exact:true}).click();
+ }
  const month=new Intl.DateTimeFormat('en-US',{month:'long'}).format(new Date(selected.year,selected.month,selected.day));
- const day=page.getByRole('option',{name:new RegExp(`^Choose .*?, ${month} ${selected.day}(st|nd|rd|th), ${selected.year}$`)});
- await day.click();await day.click();await input.press('Escape');
+ const day=popup.getByRole('gridcell',{name:String(selected.day).padStart(2,'0')+' '+month.slice(0,3)+' '+selected.year,exact:true});
+ await day.click();await day.click();
+ await popup.getByRole('button',{name:'Submit',exact:true}).click();
+ await expect(popup).toBeHidden();
  p=page.waitForResponse(r=>{const u=new URL(r.url());return r.request().method()==='GET'&&u.pathname==='/api/v1.0'+api&&u.searchParams.get('start_date')===iso&&u.searchParams.get('end_date')===iso;});
  await page.getByRole('button',{name:'Submit',exact:true}).click();const actual=await allPages(page,await p);
  const expected=baseline.filter((_,i)=>dates[i].year===selected.year&&dates[i].month===selected.month&&dates[i].day===selected.day);

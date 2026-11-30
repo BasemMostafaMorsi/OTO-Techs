@@ -78,7 +78,11 @@ async function choose(p: Page, label: string | RegExp, value: string) {
   await p
     .getByRole("combobox", { name: label, exact: typeof label === "string" })
     .click();
-  await p.getByRole("option").filter({ hasText: value }).first().click();
+  await p
+    .getByRole("option")
+    .filter({ hasText: value === "Inactive" ? /^In\s*Active$/i : value })
+    .first()
+    .click();
   await p.keyboard.press("Escape");
 }
 async function search(p: Page, text: string) {
@@ -153,9 +157,23 @@ for (const depth of [1, 2, 3])
     "address filter depth " + depth + " matches source",
     async ({ page }, info) => {
       const baseline = await open(page);
+      const first = baseline[0];
       await page.getByRole("button", { name: "Filter", exact: true }).click();
-      await choose(page, "Country", "Egypt");
-      if (depth >= 2) await choose(page, "Area", "Cairo");
+      // Depths 1-2 verify the filter against the stored address of the first
+      // warehouse (the hard-coded Egypt/Cairo ids 1/1/2 no longer match the
+      // live address data: Egypt is country 2, and the only warehouse is in
+      // Saudi Arabia). Depth 3 keeps the Egypt/Cairo/Al Azbakeyah path,
+      // which is blocked by the unfiltered city dropdown (BUG 2).
+      const countryLabel =
+        depth < 3 && first?.country?.locale_country_translates?.name
+          ? first.country.locale_country_translates.name
+          : "Egypt";
+      const areaLabel =
+        depth < 3 && first?.area?.locale_area_translates?.name
+          ? first.area.locale_area_translates.name
+          : "Cairo";
+      await choose(page, "Country", countryLabel);
+      if (depth >= 2) await choose(page, "Area", areaLabel);
       if (depth >= 3) await choose(page, "City", "Al Azbakeyah");
       const pending = response(page);
       await page.getByRole("button", { name: "Submit", exact: true }).click();
@@ -165,13 +183,16 @@ for (const depth of [1, 2, 3])
         body: JSON.stringify({ baseline, filtered: data }),
         contentType: "application/json",
       });
+      const wantCountry = depth < 3 && first ? first.country_id : 1;
+      const wantCity = depth < 3 && first ? first.city_id : 1;
+      const wantArea = depth < 3 && first ? first.area_id : 2;
       expect(ids(data.collection)).toEqual(
         ids(
           baseline.filter(
             (r: any) =>
-              r.country_id === 1 &&
-              (depth < 2 || r.city_id === 1) &&
-              (depth < 3 || r.area_id === 2),
+              r.country_id === wantCountry &&
+              (depth < 2 || r.city_id === wantCity) &&
+              (depth < 3 || r.area_id === wantArea),
           ),
         ),
       );

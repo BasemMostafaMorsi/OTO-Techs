@@ -10,7 +10,7 @@ async function open(page: Page) { return openList(page, base, api); }
 async function search(page: Page, value: string) {
     const p = page.waitForResponse(r => r.request().method() === 'GET' && r.url().includes(api + '?') && r.url().includes(encodeURIComponent(value))); await page.getByPlaceholder('Search', { exact: true }).fill(value); expect((await p).ok()).toBeTruthy();
 }
-async function select(page: Page, field: string, value: string) { await page.getByRole('combobox', { name: new RegExp('^' + field) }).click(); await page.getByRole('option', { name: value, exact: true }).click(); }
+async function select(page: Page, field: string, value: string) { await page.getByRole('combobox', { name: new RegExp('^' + field) }).click(); await page.getByRole('option', { name: value === 'Inactive' ? /^In\s*Active$/i : value, exact: true }).click(); }
 async function create(page: Page, name: string) {
     await open(page); await page.getByRole('button', { name: 'Create', exact: true }).click(); await nameField(page).fill(name); await page.getByRole('dialog').locator('[name=note]').fill('QA description ' + name);
     const p = page.waitForResponse(r => r.request().method() === 'POST' && r.url().endsWith(api)); await page.getByRole('dialog').getByRole('button', { name: 'Submit', exact: true }).click(); const response = await p, body = await response.json();
@@ -25,7 +25,7 @@ async function cleanup(page: Page, id: string, name: string) {
 async function complete(page: Page) {
     const counter = page.getByRole('button', { name: /^\d+\/\d+$/ }), counts = async () => (await counter.innerText()).split('/').map(Number); const total = (await counts())[1];
     for (let i = 0; (await counts())[0] < total && i < 100; i++) { const previous = (await counts())[0]; await page.getByRole('table').evaluate(table => { let p = table.parentElement; while (p && p.scrollHeight <= p.clientHeight) p = p.parentElement; const e = p || document.scrollingElement; if (e) e.scrollTop = e.scrollHeight; }); await expect.poll(async () => (await counts())[0]).toBeGreaterThan(previous); }
-    await expect(page.getByRole('table').locator('tbody tr')).toHaveCount(total); return total;
+    await expect(page.getByRole('table').locator('tbody tr').filter({ has: page.locator('input[type="checkbox"]') })).toHaveCount(total); return total;
 }
 test.beforeEach(async ({ page }) => { test.setTimeout(150_000); await mkdir('artifacts/business-partners/contact-settings/project-categories', { recursive: true }); await login(page); });
 test.afterEach(async ({ page }, info) => { const path = `artifacts/business-partners/contact-settings/project-categories/${info.title.replace(/[^a-z0-9]+/gi, '-')}.png`; await page.screenshot({ path, fullPage: true }); await info.attach('category-screen', { path, contentType: 'image/png' }); });
@@ -68,17 +68,18 @@ test('cancel edit and delete preserve record',async({page})=>{
  await row(page,id).locator('button:has(i.tabler-trash)').click();await page.getByRole('dialog').getByRole('button',{name:'Cancel',exact:true}).click();await locate(page,id,name);
  }finally{if(id)await cleanup(page,id,name);}
 });
+const statusLabel = (status: string) => status === 'Inactive' ? /^In\s*Active$/i : status;
 async function changeDialog(page:Page,id:string,name:string,status:string){
  await (await locate(page,id,name)).getByRole('button',{name:'more',exact:true}).click();const loaded=page.waitForResponse(r=>r.request().method()==='GET'&&r.url().endsWith(api+'/'+id)); await page.getByRole('menuitem',{name:'Status',exact:true}).click(); const response=await loaded; expect(response.ok()).toBeTruthy(); await response.finished(); await page.waitForTimeout(5000); // Slow-user regression: allow dialog form initialization to settle.
- await expect(page.getByRole('dialog').getByRole('combobox')).toContainText(status==='Inactive'?'Active':'Inactive');
- await page.getByRole('dialog').getByRole('combobox').click();await page.getByRole('option',{name:status,exact:true}).click();
+ await expect(page.getByRole('dialog').getByRole('combobox')).toContainText(status==='Inactive'?'Active':/In\s*Active/i);
+ await page.getByRole('dialog').getByRole('combobox').click();await page.getByRole('option',{name:statusLabel(status),exact:true}).click();
 }
 test('confirmed status persists across reload',async({page})=>{
  const name='PCAT-E2E-STATUS-'+Date.now();let id='';
  try{id=await create(page,name);for(const status of ['Inactive','Active']){
  await changeDialog(page,id,name,status);await page.getByRole('dialog').getByRole('button',{name:'Change',exact:true}).click();
- await expect(page.getByRole('dialog')).toBeHidden();await expect(row(page,id).getByText(status,{exact:true})).toBeVisible();
- await expect((await locate(page,id,name)).getByText(status,{exact:true})).toBeVisible();
+ await expect(page.getByRole('dialog')).toBeHidden();await expect(row(page,id).getByText(statusLabel(status),{exact:true})).toBeVisible();
+ await expect((await locate(page,id,name)).getByText(statusLabel(status),{exact:true})).toBeVisible();
  }}finally{if(id)await cleanup(page,id,name);}
 });
 test('cancel status preserves Active',async({page})=>{

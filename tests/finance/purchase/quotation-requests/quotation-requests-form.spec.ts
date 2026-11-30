@@ -12,6 +12,15 @@ test.beforeEach(async({page})=>{
  await expect(page.getByPlaceholder('Select Product')).toBeVisible();
 });
 
+// Item-row inputs carry no placeholder/aria-label (probe-verified 2026-11-30):
+// quantity is the row's first number input, UOM the row's second combobox.
+// Locate them positionally within the row; no product selection is needed for
+// the quantity input to exist. (The run-3 premise that quantity renders only
+// after product selection was wrong: the input is present on fresh rows, it is
+// just unlocatable by placeholder/name.)
+const itemRow=(page:any,index=0)=>page.locator('tbody tr').filter({has:page.getByPlaceholder('Select Product')}).nth(index);
+const itemQuantity=(page:any,index=0)=>itemRow(page,index).getByRole('spinbutton').first();
+
 for(const mode of ['Save as Draft','Create New'])test(`empty ${mode} requires expiration date and does not submit a quotation`,async({page})=>{
  const writes:string[]=[];
  page.on('request',r=>{if(r.method()==='POST'&&new URL(r.url()).pathname==='/api/v1.0'+api)writes.push(r.url());});
@@ -27,8 +36,9 @@ test('product unit and decimal line calculation reconcile',async({page},info)=>{
  await page.getByPlaceholder('Select Product').click();
  const option=page.getByRole('option').filter({hasNotText:/Create new/i}).first();
  await expect(option).toBeVisible();await option.click();
- const row=page.locator('tbody tr').filter({has:page.getByPlaceholder('Enter quantity')}).first();
- await expect(row.getByPlaceholder('Select Unit')).not.toHaveValue('');
+ const row=itemRow(page);
+ // UOM combobox has no accessible name; it is the row's second combobox.
+ await expect(row.getByRole('combobox').nth(1)).not.toHaveValue('');
  const numbers=row.getByRole('spinbutton');
  await numbers.nth(0).fill('2.5');await numbers.nth(1).fill('10');
  await numbers.nth(2).fill('0');await numbers.nth(2).blur();
@@ -42,41 +52,41 @@ test('product unit and decimal line calculation reconcile',async({page},info)=>{
 });
 
 test('removing an unsaved extra line preserves the original quantity',async({page})=>{
- await page.getByPlaceholder('Enter quantity').fill('3');
+ await itemQuantity(page).fill('3');
  await page.getByRole('button',{name:'New',exact:true}).click();
- const rows=page.locator('tbody tr').filter({has:page.getByPlaceholder('Enter quantity')});
+ const rows=page.locator('tbody tr').filter({has:page.getByPlaceholder('Select Product')});
  await expect(rows).toHaveCount(2);
  await rows.last().getByRole('cell').last().getByRole('button').click();
  await expect(rows).toHaveCount(1);
- await expect(page.getByPlaceholder('Enter quantity')).toHaveValue('3');
+ await expect(itemQuantity(page)).toHaveValue('3');
 });
 
 test('quotation tabs preserve unsaved item quantity',async({page})=>{
- await page.getByPlaceholder('Enter quantity').fill('3');
+ await itemQuantity(page).fill('3');
  for(const name of ['Payment methods','Purchase','Terms & conditions','Special Fields','Attachments','Items']){
   const tab=page.getByRole('tab',{name,exact:true});await tab.click();
   await expect(tab).toHaveAttribute('aria-selected','true');
  }
- await expect(page.getByPlaceholder('Enter quantity')).toBeVisible();
- await expect(page.getByPlaceholder('Enter quantity')).toHaveValue('3');
+ await expect(itemQuantity(page)).toBeVisible();
+ await expect(itemQuantity(page)).toHaveValue('3');
 });
 
 test('reopening create discards unsaved quantity and additional lines',async({page})=>{
- await page.getByPlaceholder('Enter quantity').fill('7');
+ await itemQuantity(page).fill('7');
  await page.getByRole('button',{name:'New',exact:true}).click();
- await expect(page.getByPlaceholder('Enter quantity')).toHaveCount(2);
+ await expect(page.locator('tbody tr').filter({has:page.getByPlaceholder('Select Product')})).toHaveCount(2);
  await openList(page,base,api);
  await page.getByRole('button',{name:'Create',exact:true}).click();
- await expect(page.getByPlaceholder('Enter quantity')).toHaveCount(1);
- await expect(page.getByPlaceholder('Enter quantity')).toHaveValue('');
+ await expect(page.locator('tbody tr').filter({has:page.getByPlaceholder('Select Product')})).toHaveCount(1);
+ await expect(itemQuantity(page)).toHaveValue('');
 });
 
 test('adding an item preserves entered quantity in the original row',async({page})=>{
- await page.getByPlaceholder('Enter quantity').fill('2');
+ await itemQuantity(page).fill('2');
  await page.getByRole('button',{name:'New',exact:true}).click();
  await expect(page.getByPlaceholder('Select Product')).toHaveCount(2);
- await expect(page.getByPlaceholder('Enter quantity')).toHaveCount(2);
- await expect(page.getByPlaceholder('Enter quantity').first()).toHaveValue('2');
+ await expect(page.locator('tbody tr').filter({has:page.getByPlaceholder('Select Product')})).toHaveCount(2);
+ await expect(itemQuantity(page)).toHaveValue('2');
  await expect(page.getByPlaceholder('Select Product').nth(1)).toHaveValue('');
 });
 
@@ -110,7 +120,7 @@ test('payment rows retain values across tabs and removing an extra row preserves
  await page.locator('[role=button]').filter({has:page.locator('svg.tabler-trash')}).last().click();
  await expect(types).toHaveCount(1);
  await page.getByRole('tab',{name:'Items',exact:true}).click();
- await expect(page.getByPlaceholder('Enter quantity')).toBeVisible();
+ await expect(itemQuantity(page)).toBeVisible();
  await page.getByRole('tab',{name:'Payment methods',exact:true}).click();
  await expect(types).toBeVisible();await expect(types).toHaveValue('Credit');
  await expect(page.getByPlaceholder('0',{exact:true})).toHaveValue('12.5');
@@ -122,7 +132,7 @@ test('attachment notes survive tab changes and unsaved reload clears them',async
  await expect(notes).toBeVisible();await notes.fill('QR note '+Date.now());
  const value=await notes.inputValue();
  await page.getByRole('tab',{name:'Items',exact:true}).click();
- await expect(page.getByPlaceholder('Enter quantity')).toBeVisible();
+ await expect(itemQuantity(page)).toBeVisible();
  await page.getByRole('tab',{name:'Attachments',exact:true}).click();
  await expect(notes).toHaveValue(value);
  await page.reload();await page.getByRole('tab',{name:'Attachments',exact:true}).click();
@@ -140,7 +150,7 @@ test('uploaded text attachment survives tab changes and can be removed before sa
   const response=await page.request.get(await link.getAttribute('href') as string);
   expect(response.ok()).toBeTruthy();expect(await response.text()).toBe('Owned quotation attachment test');
   await page.getByRole('tab',{name:'Items',exact:true}).click();
-  await expect(page.getByPlaceholder('Enter quantity')).toBeVisible();
+  await expect(itemQuantity(page)).toBeVisible();
   await page.getByRole('tab',{name:'Attachments',exact:true}).click();
   await expect(link).toBeVisible();
  }finally{

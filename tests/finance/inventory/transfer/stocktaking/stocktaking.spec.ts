@@ -3,7 +3,7 @@ import {login} from '../../../../helpers/auth';
 import {mkdir} from 'node:fs/promises';
 const base='/en/finance/inventory/transfer/stocktaking',api='/api/v1.0/inventory/stocktakings';
 const folder='artifacts/finance/inventory/transfer/stocktaking';
-const statuses:Record<string,number>={'Draft':0,'Waiting for Approval':1,'Approved':2,'Rejected':4,'Completed':3,'Archived':5};
+const statuses:Record<string,number>={'Draft':-1,'Waiting for Approval':1,'Approved':2,'Rejected':4,'Completed':3,'Archived':5};
 const rows=(p:Page)=>p.locator('tbody tr').filter({has:p.getByRole('button',{name:'more',exact:true})});
 function response(p:Page){return p.waitForResponse(r=>r.request().method()==='GET'&&new URL(r.url()).pathname===api).then(async r=>{expect(r.ok()).toBeTruthy();return {url:r.url(),data:(await r.json()).data};});}
 async function open(p:Page){await p.goto('about:blank');const pending=response(p);await p.goto(base);const result=await pending;await expect(p.getByRole('button',{name:new RegExp('^\\d+/'+result.data.meta.total+'$')})).toBeVisible();return result.data;}

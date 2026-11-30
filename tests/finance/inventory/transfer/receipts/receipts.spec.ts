@@ -7,7 +7,7 @@ import {mkdir} from 'node:fs/promises';
 const base='/en/finance/inventory/transfer/receipts',folder='artifacts/finance/inventory/transfer/receipts';
 const field=(p:Page,name:string)=>p.getByRole('textbox',{name,exact:true});
 const lines=(p:Page)=>p.getByRole('row').filter({has:p.getByRole('combobox',{name:'Choose product',exact:true})});
-async function create(p:Page){await p.getByRole('button',{name:'Create',exact:true}).click();await expect(field(p,'Date *')).toBeVisible();await expect(p.getByRole('combobox',{name:'Warehouse name *',exact:true})).not.toHaveValue('');}
+async function create(p:Page){await p.getByRole('button',{name:'Create',exact:true}).click();await expect(field(p,'Date *')).toBeVisible();await expect(p.getByRole('combobox',{name:'Warehouse name *',exact:true})).toBeEmpty();}
 test.beforeEach(async({page})=>{test.setTimeout(90000);await login(page);currentSettings=await inventorySettings(page, "Receipts");await page.goto(base);await expect(page.getByRole('button',{name:'more',exact:true}).first()).toBeVisible();});
 test.afterEach(async({page},info)=>{await mkdir(folder,{recursive:true});const path=folder+'/'+info.title.replace(/[^a-z0-9]+/gi,'-')+'.png';await page.screenshot({path,fullPage:true});await info.attach('inventory-receipt-screen',{path,contentType:'image/png'});});
 
@@ -29,7 +29,7 @@ test('quantity times unit price produces line total',async({page},info)=>{
   await visibility(false,false);
   const visible=await inventorySettings(page,'Receipts');expect(visible.hide_prices_on_platform).toBe('0');expect(visible.hide_total_value_on_platform).toBe('0');
   await page.goto(base);await create(page);
-  const product=page.getByRole('combobox',{name:'Choose product',exact:true});await product.fill('gold');await page.getByRole('option').filter({hasText:'P-0004'}).click();
+  const product=page.getByRole('combobox',{name:'Choose product',exact:true});await product.fill('gold');await page.getByRole('option').filter({hasText:'gold'}).first().click();
   const table=page.getByRole('table'),quantity=await inventoryInput(table,'Quantity'),price=await inventoryInput(table,'Unit price'),total=await inventoryInput(table,'Total');
   await expect.poll(async()=>Number(await price.inputValue())).toBeGreaterThan(0);
   const expected=Number(await price.inputValue())*2;

@@ -15,7 +15,10 @@ async function prepareProduct(page: Page) {
   await page.getByRole('option').filter({ hasText: /#1\s*$/ }).click();
   await openOptions(page, 'Select Product');
   await page.getByRole('option').filter({ hasNotText: 'Create new' }).first().click();
-  await expect(page.getByRole('combobox', { name: 'Select Unit', exact: true })).not.toHaveValue('');
+  // UOM combobox has no accessible name (probe-verified 2026-11-30); it is the
+  // row's second combobox, and the unit auto-loads on product selection.
+  const row = page.getByRole('row').filter({ has: page.getByRole('combobox', { name: 'Select Product', exact: true }) }).first();
+  await expect(row.getByRole('combobox').nth(1)).not.toHaveValue('');
 }
 
 test.describe('Sales Invoice form', () => {
@@ -54,8 +57,11 @@ test.describe('Sales Invoice form', () => {
   test('switching transaction tabs preserves unsaved quantity', async ({ page }) => {
     await login(page);
     await page.goto('/en/finance/sales-invoices/invoices/create?tab=items');
-    const quantity = page.getByRole('spinbutton', { name: 'Enter quantity' }).first();
     await prepareProduct(page);
+    // Row inputs carry no placeholder/aria-label: quantity is the row's first
+    // number input (probe-verified 2026-11-30).
+    const row = page.getByRole('row').filter({ has: page.getByRole('combobox', { name: 'Select Product', exact: true }) }).first();
+    const quantity = row.getByRole('spinbutton').first();
     await quantity.fill('3');
     await quantity.blur();
     for (const name of ['Payment methods', 'Sales', 'Terms & conditions', 'Special Fields', 'Attachments', 'Items']) {
@@ -71,7 +77,7 @@ test.describe('Sales Invoice form', () => {
     await page.goto('/en/finance/sales-invoices/invoices/create?tab=items');
     await prepareProduct(page);
     const row = page.getByRole('row').filter({ has: page.getByRole('combobox', { name: 'Select Product', exact: true }) }).first();
-    await expect(row.getByRole('combobox', { name: 'Select Unit', exact: true })).not.toHaveValue('');
+    await expect(row.getByRole('combobox').nth(1)).not.toHaveValue('');
     await row.getByRole('spinbutton').nth(0).fill('3');
     await row.getByRole('spinbutton').nth(1).fill('0.1');
     await row.getByRole('spinbutton').nth(2).fill('0');
@@ -87,7 +93,9 @@ test.describe('Sales Invoice form', () => {
     await login(page);
     const url = '/en/finance/sales-invoices/invoices/create?tab=items';
     await page.goto(url);
-    const quantity = page.getByRole('spinbutton', { name: 'Enter quantity' }).first();
+    // Row inputs carry no placeholder/aria-label: quantity is the row's first
+    // number input; it exists on fresh rows (probe-verified 2026-11-30).
+    const quantity = page.getByRole('row').filter({ has: page.getByRole('combobox', { name: 'Select Product', exact: true }) }).first().getByRole('spinbutton').first();
     await quantity.fill('7');
     await page.goto('/en/finance/sales-invoices/invoices');
     await expect(page.getByRole('textbox', { name: 'Search', exact: true })).toBeVisible();
@@ -110,7 +118,7 @@ test('multiple invoice lines recalculate Net after quantity edit and row removal
  const lines=()=>page.getByRole('row').filter({has:page.getByRole('combobox',{name:'Select Product',exact:true})});
  async function setLine(index:number,quantity:string,price:string){const row=lines().nth(index);await row.getByRole('spinbutton').nth(0).fill(quantity);await row.getByRole('spinbutton').nth(1).fill(price);await row.getByRole('spinbutton').nth(2).fill('0');await row.getByRole('spinbutton').nth(2).blur();const tax=await row.getByRole('cell').nth(6).innerText();const rate=Number(tax.match(/([\d.]+)%/)?.[1]||0);const expected=Math.round(Number(quantity)*Number(price)*(1+rate/100)*100)/100;await expect.poll(async()=>Number((await row.getByRole('cell').nth(7).innerText()).replace(/,/g,''))).toBe(expected);return expected;}
  async function net(expected:number){const value=page.getByRole('paragraph').filter({hasText:/^Net$/}).locator('..').getByRole('paragraph').last();await expect.poll(async()=>Number((await value.innerText()).replace(/[^\d.-]/g,''))).toBeCloseTo(expected,2);}
- let first=await setLine(0,'2','10');await page.getByRole('button',{name:'New',exact:true}).click();await expect(lines()).toHaveCount(2);await lines().last().getByRole('combobox',{name:'Select Product',exact:true}).click();await page.getByRole('option').filter({hasNotText:'Create new'}).first().click();await expect(lines().last().getByRole('combobox',{name:'Select Unit',exact:true})).not.toHaveValue('');const second=await setLine(1,'3','5');await net(first+second);first=await setLine(0,'4','10');await net(first+second);await lines().last().getByRole('cell').last().getByRole('button').click();await expect(lines()).toHaveCount(1);await net(first);
+ let first=await setLine(0,'2','10');await page.getByRole('button',{name:'New',exact:true}).click();await expect(lines()).toHaveCount(2);await lines().last().getByRole('combobox',{name:'Select Product',exact:true}).click();await page.getByRole('option').filter({hasNotText:'Create new'}).first().click();await expect(lines().last().getByRole('combobox').nth(1)).not.toHaveValue('');const second=await setLine(1,'3','5');await net(first+second);first=await setLine(0,'4','10');await net(first+second);await lines().last().getByRole('cell').last().getByRole('button').click();await expect(lines()).toHaveCount(1);await net(first);
  const path='artifacts/invoice-multiple-lines.png';await page.screenshot({path,fullPage:true});await info.attach('multiple-lines',{path,contentType:'image/png'});
 });
 

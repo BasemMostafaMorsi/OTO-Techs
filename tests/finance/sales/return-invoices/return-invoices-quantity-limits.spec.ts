@@ -33,11 +33,11 @@ for(const scenario of ['zero','negative','above remaining','already fully return
    }
   }
   expect(eligible,'Need a partially returned source with positive remaining quantity for cumulative-limit coverage').toBe(true);
-  await expect.poll(async()=>Number(await page.getByRole('spinbutton',{name:'Enter quantity',exact:true}).first().inputValue()),{message:'Imported source quantities finish replacing the previous invoice'}).toBe(Number(source.sales_invoice_items[0].remaining_quantity));
+  await expect.poll(async()=>Number(await page.getByRole('spinbutton').first().inputValue()),{message:'Imported source quantities finish replacing the previous invoice'}).toBe(Number(source.sales_invoice_items[0].remaining_quantity));
   if(scenario==='above remaining'&&Number(source.sales_invoice_items[0].credited_quantity)===0){
    const originalRemaining=Number(source.sales_invoice_items[0].remaining_quantity);
    const partial=1;
-   const input=page.getByRole('spinbutton',{name:'Enter quantity',exact:true}).first();
+   const input=page.getByRole('spinbutton').first();
    await input.fill(String(partial));await input.blur();
    const net=Number((await page.getByRole('paragraph').filter({hasText:/^Net$/}).locator('..').getByRole('paragraph').last().innerText()).replace(/[^\d.-]/g,''));
    await page.getByRole('tab',{name:'Payment methods',exact:true}).click();
@@ -71,7 +71,7 @@ for(const scenario of ['zero','negative','above remaining','already fully return
   const value=scenario==='zero'?0:scenario==='negative'?-1:Number(first.remaining_quantity)+(scenario==='above remaining'?Number(first.credited_quantity)/2:1);
   await expect(dialog).toBeHidden();
   await expect(page.getByRole('combobox',{name:'Warehouse Name *',exact:true})).not.toHaveValue('');
-  const quantity=page.getByRole('spinbutton',{name:'Enter quantity',exact:true}).first();
+  const quantity=page.getByRole('spinbutton').first();
   await expect.poll(async()=>{
    await quantity.fill(String(value));await quantity.blur();
    return Number(await quantity.inputValue());

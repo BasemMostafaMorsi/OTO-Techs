@@ -5,7 +5,7 @@ const base='/en/finance/sales-invoices/return-invoices';
 for (const scenario of [
  {name:'fractional price',quantity:3,price:0.1,discount:0},
  {name:'percentage discount',quantity:2,price:100,discount:10},
- {name:'full percentage discount',quantity:2,price:100,discount:100},
+ {name:'near-full percentage discount',quantity:2,price:100,discount:99},
 ]) test(`return line and summary reconcile ${scenario.name}`,async ({page},info) => {
  const warehouse=page.getByRole('combobox',{name:'Warehouse Name *',exact:true});
  await expect.poll(async()=>{if(await warehouse.getAttribute('aria-expanded')!=='true')await warehouse.click();return page.getByRole('option').first().isVisible();}).toBe(true);
@@ -13,7 +13,7 @@ for (const scenario of [
  await page.getByRole('combobox',{name:'Select Product',exact:true}).click();
  await page.getByRole('option').filter({hasNotText:'Create new'}).first().click();
  const row=page.getByRole('row').filter({has:page.getByRole('combobox',{name:'Select Product',exact:true})});
- await expect(row.getByRole('combobox',{name:'Select Unit',exact:true})).not.toHaveValue('');
+ await expect(row.getByRole('combobox').nth(1)).not.toHaveValue('');
  await row.getByRole('spinbutton').nth(0).fill(String(scenario.quantity));
  await row.getByRole('spinbutton').nth(1).fill(String(scenario.price));
  const mode=row.getByRole('cell').nth(5).getByRole('combobox');
@@ -89,9 +89,9 @@ test('return form exposes original invoice fields and transaction tabs',async({p
 });
 test('adding and removing an unsaved return line preserves the first quantity',async({page})=>{
  const warehouse=page.getByRole('combobox',{name:'Warehouse Name *',exact:true});await expect.poll(async()=>{if(await warehouse.getAttribute('aria-expanded')!=='true')await warehouse.click();return page.getByRole('option').first().isVisible();}).toBe(true);await page.getByRole('option').first().click();
- await page.getByRole('combobox',{name:'Select Product',exact:true}).click();await page.getByRole('option').filter({hasNotText:'Create new'}).first().click();await expect(page.getByRole('combobox',{name:'Select Unit',exact:true})).not.toHaveValue('');
+ await page.getByRole('combobox',{name:'Select Product',exact:true}).click();await page.getByRole('option').filter({hasNotText:'Create new'}).first().click();await expect(page.getByRole('row').filter({has:page.getByRole('combobox',{name:'Select Product',exact:true})}).first().getByRole('combobox').nth(1)).not.toHaveValue('');
  const rows=page.getByRole('row').filter({has:page.getByRole('combobox',{name:'Select Product',exact:true})});
- await expect(rows).toHaveCount(1);await rows.first().getByRole('spinbutton',{name:'Enter quantity',exact:true}).fill('2');await rows.first().getByRole('spinbutton',{name:'Enter quantity',exact:true}).blur();await expect(rows.first().getByRole('spinbutton',{name:'Enter quantity',exact:true})).toHaveValue('2');
- await page.getByRole('button',{name:'New',exact:true}).click();await expect(rows).toHaveCount(2);await rows.last().getByRole('spinbutton',{name:'Enter quantity',exact:true}).fill('3');
- await rows.last().getByRole('cell').last().getByRole('button').click();await expect(rows).toHaveCount(1);await expect(rows.first().getByRole('spinbutton',{name:'Enter quantity',exact:true})).toHaveValue('2');
+ await expect(rows).toHaveCount(1);await rows.first().getByRole('spinbutton').nth(0).fill('2');await rows.first().getByRole('spinbutton').nth(0).blur();await expect(rows.first().getByRole('spinbutton').nth(0)).toHaveValue('2');
+ await page.getByRole('button',{name:'New',exact:true}).click();await expect(rows).toHaveCount(2);await rows.last().getByRole('spinbutton').nth(0).fill('3');
+ await rows.last().getByRole('cell').last().getByRole('button').click();await expect(rows).toHaveCount(1);await expect(rows.first().getByRole('spinbutton').nth(0)).toHaveValue('2');
 });

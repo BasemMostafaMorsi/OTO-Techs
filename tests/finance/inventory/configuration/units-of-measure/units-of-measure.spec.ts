@@ -268,7 +268,7 @@ test("name search combined with status filter returns their intersection", async
   const searched = await (await search(page, name)).json();
   await button(page, "Filter").click();
   await page.getByRole("combobox", { name: "Status", exact: true }).click();
-  await page.getByRole("option", { name: active ? "Active" : "Inactive", exact: true }).click();
+  await page.getByRole("option", { name: active ? "Active" : /^In\s*Active$/i, exact: true }).click();
   const pending = listResponse(page);
   await button(page, "Submit").click();
   const body = await (await pending).json();
@@ -289,7 +289,7 @@ for (const status of ["Active", "Inactive"] as const) {
     await button(page, "Filter").click();
 
     await page.getByRole("combobox", { name: "Status", exact: true }).click();
-    await page.getByRole("option", { name: status, exact: true }).click();
+    await page.getByRole("option", { name: status === "Inactive" ? /^In\s*Active$/i : status, exact: true }).click();
 
     const pending = listResponse(page);
     await button(page, "Submit").click();
@@ -325,7 +325,7 @@ test("cancel filter preserves current list", async ({ page }) => {
   const beforeText = await page.getByRole("button", { name: /^\d+\/\d+$/ }).innerText();
   await button(page, "Filter").click();
   await page.getByRole("combobox", { name: "Status", exact: true }).click();
-  await page.getByRole("option", { name: "Inactive", exact: true }).click();
+  await page.getByRole("option", { name: /^In\s*Active$/i, exact: true }).click();
   // Close without submitting
   await button(page, "close").click();
   await expect(page.getByRole("button", { name: beforeText, exact: true })).toBeVisible();

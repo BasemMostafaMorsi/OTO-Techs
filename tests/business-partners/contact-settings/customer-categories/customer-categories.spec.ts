@@ -105,7 +105,7 @@ async function complete(page: Page) {
       .poll(async () => (await counts())[0])
       .toBeGreaterThan(previous);
   }
-  await expect(page.getByRole("table").locator("tbody tr")).toHaveCount(total);
+  await expect(page.getByRole("table").locator("tbody tr").filter({ has: page.locator('input[type="checkbox"]') })).toHaveCount(total);
   return total;
 }
 test.beforeEach(async ({ page }) => {
@@ -368,6 +368,7 @@ test("@customer-categories complete list search reset and export", async ({
   const ids = await page
     .getByRole("table")
     .locator("tbody tr")
+    .filter({ has: page.locator('input[type="checkbox"]') })
     .evaluateAll((es) => es.map((e) => e.textContent?.match(/#(\d+)/)?.[1]));
   expect(new Set(ids).size).toBe(total);
   expect(ids.slice().sort()).toEqual([...pages.values()].flat().sort());

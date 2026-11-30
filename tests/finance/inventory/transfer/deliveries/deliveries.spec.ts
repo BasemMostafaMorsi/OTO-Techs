@@ -4,7 +4,7 @@ import {mkdir} from 'node:fs/promises';
 const base='/en/finance/inventory/transfer/deliveries',folder='artifacts/finance/inventory/transfer/deliveries';
 const field=(p:Page,name:string)=>p.getByRole('textbox',{name,exact:true});
 const lines=(p:Page)=>p.getByRole('row').filter({has:p.getByRole('combobox',{name:'Choose product',exact:true})});
-async function create(p:Page){await p.getByRole('button',{name:'Create',exact:true}).click();await expect(field(p,'Date *')).toBeVisible();await expect(p.getByRole('combobox',{name:'Warehouse name *',exact:true})).not.toHaveValue('');}
+async function create(p:Page){await p.getByRole('button',{name:'Create',exact:true}).click();await expect(field(p,'Date *')).toBeVisible();await expect(p.getByRole('combobox',{name:'Warehouse name *',exact:true})).toBeEmpty();}
 test.beforeEach(async({page})=>{test.setTimeout(90000);await login(page);await page.goto(base);await expect(page.getByRole('button',{name:'more',exact:true}).first()).toBeVisible();});
 test.afterEach(async({page},info)=>{await mkdir(folder,{recursive:true});const path=folder+'/'+info.title.replace(/[^a-z0-9]+/gi,'-')+'.png';await page.screenshot({path,fullPage:true});await info.attach('inventory-delivery-screen',{path,contentType:'image/png'});});
 

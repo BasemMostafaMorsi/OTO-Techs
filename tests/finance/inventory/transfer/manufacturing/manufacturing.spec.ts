@@ -21,10 +21,10 @@ async function warehouse(page: Page, index: number, name: string) {
   await page.getByRole('combobox', {name: 'Choose warehouse', exact: true}).nth(index).click();
   await page.getByRole('option', {name, exact: true}).click();
 }
-async function product(page: Page, index: number, name: string, sku: string) {
+async function product(page: Page, index: number, name: string) {
   const input = table(page, index).getByRole('combobox', {name: 'Choose product', exact: true});
   await input.click();
-  const option = page.getByRole('option').filter({hasText: name}).filter({hasText: sku});
+  const option = page.getByRole('option').filter({hasText: name});
   await expect(option).toHaveCount(1);
   const [data] = await Promise.all([
     page.waitForResponse(r => r.request().method() === 'GET' && /\/inventory\/products\/[^/?]+$/.test(r.url()))
@@ -39,8 +39,8 @@ async function prepared(page: Page) {
   await page.getByRole('checkbox', {name: 'Scrap', exact: true}).uncheck();
   await warehouse(page, 0, 'مخزن الرياض #1');
   await warehouse(page, 1, 'مخزن مكة #3');
-  const source = await product(page, 0, 'gold', 'P-0004');
-  const output = await product(page, 1, 'potat', 'P-0002');
+  const source = await product(page, 0, 'gold');
+  const output = await product(page, 1, 'potat');
   return {source, output};
 }
 async function save(page: Page, method: string, suffix = '') {
@@ -98,7 +98,11 @@ test('blank draft validates warehouses products quantities and output prices', a
   page.on('request', r => { if (r.method() === 'POST' && r.url().endsWith(api)) writes.push(r.url()); });
   await draft(page); await page.keyboard.press('Escape');
   for (const text of ['Warehouse is required', 'Product name is required', 'Quantity is required']) await expect(page.getByText(text, {exact: true})).toHaveCount(3);
-  for(const current of await page.getByRole('table').all()){const price=await inventoryInput(current,'Unit price');await expect(price).toHaveAttribute('aria-invalid','true');await expect(current.getByText('Unit price is required',{exact:true})).toBeVisible();}
+  for(const current of await page.getByRole('table').all()){
+   // Only output/scrap tables have a Unit price column; the source table
+   // legitimately has [Product name, Quantity, Balance before] only.
+   if(!(await current.getByRole('columnheader').allTextContents()).map(v=>v.trim()).includes('Unit price'))continue;
+   const price=await inventoryInput(current,'Unit price');await expect(price).toHaveAttribute('aria-invalid','true');await expect(current.getByText('Unit price is required',{exact:true})).toBeVisible();}
   expect(writes).toEqual([]);
 });
 
@@ -118,7 +122,11 @@ test('disabling scrap removes its fields from blank draft validation', async ({p
   await expect(page.getByRole('table')).toHaveCount(2);
   await draft(page); await page.keyboard.press('Escape');
   for (const text of ['Warehouse is required', 'Product name is required', 'Quantity is required']) await expect(page.getByText(text, {exact: true})).toHaveCount(2);
-  for(const current of await page.getByRole('table').all()){const price=await inventoryInput(current,'Unit price');await expect(price).toHaveAttribute('aria-invalid','true');await expect(current.getByText('Unit price is required',{exact:true})).toBeVisible();}
+  for(const current of await page.getByRole('table').all()){
+   // Only output/scrap tables have a Unit price column; the source table
+   // legitimately has [Product name, Quantity, Balance before] only.
+   if(!(await current.getByRole('columnheader').allTextContents()).map(v=>v.trim()).includes('Unit price'))continue;
+   const price=await inventoryInput(current,'Unit price');await expect(price).toHaveAttribute('aria-invalid','true');await expect(current.getByText('Unit price is required',{exact:true})).toBeVisible();}
   await page.getByRole('checkbox', {name: 'Scrap', exact: true}).check();
   await expect(page.getByRole('table')).toHaveCount(3);
   await expect(rows(page, 2)).toHaveCount(1);
@@ -155,7 +163,7 @@ test('source and output readonly balances match their warehouse stock', async ({
   await warehouse(page, 0, 'مخزن جدة #2');
   await expect(table(page, 0).getByRole('combobox', {name: 'Choose product', exact: true})).toBeEmpty();
   await expect(table(page, 1).getByRole('combobox', {name: 'Choose product', exact: true})).toHaveValue('potat');
-  const reselected = await product(page, 0, 'gold', 'P-0004');
+  const reselected = await product(page, 0, 'gold');
   await expect.poll(async () => Number(await sourceBalance.inputValue())).toBe(stock(reselected, 2));
   await expect.poll(async () => Number(await outputBalance.inputValue())).toBe(stock(data.output, 3));
   await info.attach('manufacturing-stock-baseline', {body: JSON.stringify({source: data.source.stock_details, output: data.output.stock_details}), contentType: 'application/json'});

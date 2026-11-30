@@ -53,7 +53,7 @@ test('blank quotation rejects missing expiration date without creation',async({p
 test('add and remove unsaved quotation lines',async({page})=>{await create(page);await page.getByRole('button',{name:'New',exact:true}).click();await expect(lines(page)).toHaveCount(2);await lines(page).last().getByRole('cell').last().getByRole('button').click();await expect(lines(page)).toHaveCount(1);});
 test('product unit loads and decimal quantity price discount tax reconcile',async({page},info)=>{
   await create(page);await page.getByRole('combobox',{name:'Select Product',exact:true}).click();await page.getByRole('option').filter({hasNotText:'Create new'}).first().click();
-  const row=lines(page).first();await expect(row.getByRole('combobox',{name:'Select Unit',exact:true})).not.toHaveValue('');
+  const row=lines(page).first();await expect(row.getByRole('combobox').nth(1)).not.toHaveValue(''); // UOM combobox has no accessible name; it is the row's second combobox.
   await row.getByRole('spinbutton').nth(0).fill('2');await row.getByRole('spinbutton').nth(1).fill('0.1');await row.getByRole('spinbutton').nth(2).fill('0');await row.getByRole('spinbutton').nth(2).blur();
   const taxText=await row.getByRole('cell').nth(6).innerText();const rate=Number(taxText.match(/([\d.]+)%/)?.[1]||0);const expected=Math.round(0.2*(1+rate/100)*100)/100;
   await expect.poll(async()=>Number((await row.getByRole('cell').nth(7).innerText()).replace(/,/g,''))).toBe(expected);

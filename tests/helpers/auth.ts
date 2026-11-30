@@ -17,7 +17,9 @@ export async function login(page: Page) {
 
   const emailField = page
     .getByLabel(/email|البريد/i)
-    .or(page.locator('input[type="email"]'))
+    // Live login form on kkk.ototechs.com (verified 2026-11-30): the email
+    // input is type="text" name="email", so input[type="email"] never matches.
+    .or(page.locator('input[name="email"]'))
     .first();
   const passwordField = page
     .getByLabel(/password|كلمة المرور/i)
