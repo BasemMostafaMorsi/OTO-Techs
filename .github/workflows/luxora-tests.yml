@@ -1,4 +1,4 @@
-name: Luxora tests
+name: OTO tests
 
 on:
   schedule:

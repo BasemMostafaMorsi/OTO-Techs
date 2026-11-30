@@ -20,6 +20,13 @@ export function accountingFilters(account:boolean){
  const list=(p:Page,predicate:(u:URL)=>boolean=()=>true)=>{const started=Date.now();return p.waitForResponse(r=>r.request().method()==='GET'&&r.request().timing().startTime>=started&&new URL(r.url()).pathname===api&&predicate(new URL(r.url()))).then(async r=>{expect(r.ok()).toBeTruthy();return {url:r.url(),data:(await r.json()).data};});};
  async function open(p:Page){await openAccountingList(p,base,api.replace('/api/v1.0',''));}
  async function select(p:Page,field:string,value:string){await p.getByRole('combobox',{name:field,exact:true}).click();await (!account&&field===parentField?costCenterParentOption(p,costCenterParent.name,costCenterParent.number):accountingOption(p,value)).click();}
+ async function openFilters(p:Page){
+  const reset=p.getByRole('button',{name:'Reset',exact:true});
+  await expect.poll(async()=>{
+   if(!await reset.isVisible())await p.getByRole('button',{name:'Filter',exact:true}).click();
+   return reset.isVisible();
+  },{timeout:15000,message:'Filter panel must be open before selecting criteria'}).toBe(true);
+ }
  const captured=new WeakMap<Page,{url:string;data:any}[]>();
  function watch(p:Page){if(captured.has(p))return;captured.set(p,[]);p.on('response',r=>{if(r.ok()&&r.request().method()==='GET'&&new URL(r.url()).pathname===api)r.json().then(body=>captured.get(p)!.push({url:r.url(),data:body.data})).catch(()=>{});});}
  const signature=(url:string)=>{const u=new URL(url);u.searchParams.delete('page');return [...u.searchParams.entries()].sort().map(x=>x.join('=')).join('&');};
@@ -39,10 +46,15 @@ export function accountingFilters(account:boolean){
  } async function unfiltered(p:Page){watch(p);captured.set(p,[]);await p.goto('about:blank');const pending=list(p,u=>['1',null].includes(u.searchParams.get('page'))&&!u.searchParams.get('search')&&!u.searchParams.get('status'));await p.goto(base);return loadAll(p,await pending);}
  async function find(p:Page,n:string){await open(p);const pending=list(p,u=>u.searchParams.get('search')===n);await p.getByPlaceholder('Search',{exact:true}).fill(n);await pending;const row=p.getByRole('row').filter({has:p.getByText(n,{exact:true})});await expect(row).toBeVisible();return row;}
  async function seed(p:Page,active:boolean){
-  const availableTags=p.waitForResponse(r=>r.request().method()==='GET'&&new URL(r.url()).pathname==='/api/v1.0/finance/all_tags').then(async r=>{expect(r.ok()).toBeTruthy();return {data:(await r.json()).data};}).catch(error=>({error}));
+  const availableTags=account?p.waitForResponse(r=>r.request().method()==='GET'&&new URL(r.url()).pathname==='/api/v1.0/finance/all_tags').then(async r=>{expect(r.ok()).toBeTruthy();return {data:(await r.json()).data};}).catch(error=>({error})):null;
   await open(p);
   await p.getByRole('button',{name:'Create',exact:true}).click();const d=p.getByRole('dialog');
-  const tagResult=await availableTags;if('error' in tagResult)throw tagResult.error;const tagData=tagResult.data;
+  await expect(d).toBeVisible();
+  let tagData:any[];
+  if(availableTags){const tagResult=await availableTags;if('error' in tagResult)throw tagResult.error;tagData=tagResult.data;}else{
+   const pendingTags=p.waitForResponse(r=>r.request().method()==='GET'&&new URL(r.url()).pathname==='/api/v1.0/finance/tags').then(async r=>{expect(r.ok()).toBeTruthy();return (await r.json()).data.collection;});
+   await d.getByRole('combobox',{name:'',exact:true}).click();tagData=await pendingTags;await p.keyboard.press('Escape');
+  }
   if(account){
    await d.getByPlaceholder('Account main',{exact:true}).click();await p.getByRole('option',{name:parentOption,exact:true}).click();await expect(d.locator('[name=single_account_number]')).not.toHaveValue('');
    await d.getByPlaceholder('Debit / Credit',{exact:true}).click();await p.getByRole('option',{name:'Debit',exact:true}).click();
@@ -88,7 +100,7 @@ export function accountingFilters(account:boolean){
  );
  for(const scenario of cases)test(scenario.name+' matches all pages and Reset',async({page},info)=>{
   if(scenario.choices.some(choice=>choice.field==='Tags'))expect(new Set(fixtureTags).size,'Tag filter prerequisites: two distinct persisted fixture tags are required; configure tags for this module').toBe(2);
-  await page.getByRole('button',{name:'Filter',exact:true}).click();
+  await openFilters(page);
   for(const choice of scenario.choices){
    if(choice.field==='Hide zero values')await page.getByRole('checkbox',{name:'Hide zero values',exact:true}).check();
    else if(choice.field==='Creation date'){
@@ -101,7 +113,7 @@ export function accountingFilters(account:boolean){
   await info.attach('filter-comparison',{body:JSON.stringify({scenario:scenario.name,choices:scenario.choices,filterDate,url:first.url,baselineCount:baseline.length,expectedIds:expected.map(r=>r.id),expected:expected.map(r=>({id:r.id,name:name(r),balance:r.balance??r.value})),actual:actual.map(r=>({id:r.id,name:name(r),status:r.status,parent:r.parent?.name??r.parent?.cost_center_name,tags:r.tags,creator:creator(r),date:r.created_at,balance:r.balance??r.value,currency:r.currency?.name,type:r.account_type_id,level:r.level,guidance:r.financial_statement_guidance?.name,cashflow:r.cashflow?.name}))},null,2),contentType:'application/json'});
   if(!scenario.empty)expect(expected.length,'Positive filter coverage requires matching baseline records').toBeGreaterThan(0);
   expect(actual.map(r=>r.id).sort(),'Filtered records must exactly match the independent unfiltered baseline predicate').toEqual(expected.map(r=>r.id).sort());
-  await page.getByRole('button',{name:'Filter',exact:true}).click();const reset=list(page);await page.getByRole('button',{name:'Reset',exact:true}).click();const restored=await reset;
+  await openFilters(page);const reset=list(page);await page.getByRole('button',{name:'Reset',exact:true}).click();const restored=await reset;
   expect(restored.data.meta.total).toBe(baseline.length);expect(restored.data.collection.map((r:Row)=>r.id)).toEqual(baseline.slice(0,restored.data.collection.length).map(r=>r.id));
   const params=new URL(restored.url).searchParams;expect([...params.keys()].filter(k=>!['page','limit'].includes(k))).toEqual([]);
  });
