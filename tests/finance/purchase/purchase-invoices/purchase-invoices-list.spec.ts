@@ -22,7 +22,9 @@ for(const combined of [false,true])test(`supplier${combined?' plus Draft':''} fi
  const baseline=await list(page);await match(page,baseline);expect(baseline.length,'Source invoices required for this filter').toBeGreaterThan(0);
  const supplier=baseline[0].supplier;await page.getByRole('button',{name:'Filter',exact:true}).click();const field=page.getByRole('combobox',{name:'Vendor name',exact:true});await field.click();await field.fill(supplier.name);
  const option=page.getByRole('option').filter({hasText:new RegExp('#'+supplier.id+'\\s*$')});
- for(let i=0;await option.count()===0&&i<20;i++){await expect(page.getByRole('option').first()).toBeVisible();const before=await page.getByRole('option').count();await page.getByRole('listbox').evaluate(e=>e.scrollTop=e.scrollHeight);await expect.poll(()=>page.getByRole('option').count()).toBeGreaterThan(before);}
+ await expect(page.getByRole('option').first()).toBeVisible({timeout:30000});
+ for(let i=0;await option.count()===0&&i<20;i++){const before=await page.getByRole('option').count();await page.getByRole('listbox').evaluate(e=>e.scrollTop=e.scrollHeight);await page.waitForTimeout(1000);if(await page.getByRole('option').count()<=before)break;}
+ await expect(option).toBeVisible({timeout:30000});
  await option.click();if(combined){await page.getByRole('combobox',{name:'Status',exact:true}).click();await page.getByRole('option',{name:'Draft',exact:true}).click();}
  let wait=pending(page);await page.getByRole('button',{name:'Submit',exact:true}).click();const response=await wait;const actual=await collect(page,response);const status=new URL(response.url()).searchParams.get('status');const expected=baseline.filter(x=>x.supplier_id===supplier.id&&(!combined||String(x.status)===status));expect(actual.map(x=>x.id).sort()).toEqual(expected.map(x=>x.id).sort());await match(page,actual);
  await info.attach('supplier-filter',{body:JSON.stringify({supplierId:supplier.id,status,expected:expected.map(x=>x.id),actual:actual.map(x=>x.id)}),contentType:'application/json'});
@@ -39,10 +41,12 @@ test('invoice same-day date filter matches persisted dates and Reset',async({pag
  const baseline=await list(page);await match(page,baseline);expect(baseline.length,'Source invoices required for this filter').toBeGreaterThan(0);
  const target=String(baseline[0].date).slice(0,10),date=new Date(target+'T12:00:00Z');
  const month=date.toLocaleDateString('en-US',{month:'long',timeZone:'UTC'}),year=date.getUTCFullYear(),day=date.getUTCDate();
- await page.getByRole('button',{name:'Filter',exact:true}).click();await page.getByRole('textbox',{name:'Date',exact:true}).click();
- const heading=page.getByRole('heading',{name:month+' '+year,exact:true});
- for(let i=0;i<36&&!await heading.isVisible();i++)await page.getByRole('button',{name:'Previous Month',exact:true}).click();
- await expect(heading).toBeVisible();const option=page.getByRole('option',{name:new RegExp('^Choose .*'+month+' '+day+'(?:st|nd|rd|th), '+year+'$')});await option.click();await option.click();await page.getByRole('heading',{name:'Filter',exact:true}).click();
+ await page.getByRole('button',{name:'Filter',exact:true}).click();await page.getByPlaceholder('MM/DD/YYYY - MM/DD/YYYY').click();
+ const popup=page.getByTestId('picker-popup');await expect(popup).toBeVisible();
+ const cellName=String(day).padStart(2,'0')+' '+month.slice(0,3)+' '+year;
+ for(let i=0;i<36&&!await popup.getByRole('gridcell',{name:cellName,exact:true}).count();i++){await popup.getByRole('button',{name:'Previous month',exact:true}).click();await page.waitForTimeout(300);}
+ const cell=popup.getByRole('gridcell',{name:cellName,exact:true});await cell.click();await cell.click();
+ await popup.getByRole('button',{name:'Submit',exact:true}).click();await expect(popup).toBeHidden();
  let wait=pending(page);await page.getByRole('button',{name:'Submit',exact:true}).click();const response=await wait;const url=new URL(response.url());expect(url.searchParams.get('start_date')).toBe(target);expect(url.searchParams.get('end_date')).toBe(target);
  const actual=await collect(page,response),expected=baseline.filter(x=>String(x.date).slice(0,10)===target);await info.attach('date-filter',{body:JSON.stringify({target,expected:expected.map(x=>x.id),actual:actual.map(x=>x.id)}),contentType:'application/json'});expect(actual.map(x=>x.id).sort()).toEqual(expected.map(x=>x.id).sort());await match(page,actual);
  await page.getByRole('button',{name:'Filter',exact:true}).click();wait=pending(page);await page.getByRole('button',{name:'Reset',exact:true}).click();await wait;await match(page,baseline);
@@ -59,7 +63,7 @@ test('completed invoice displays its source journal entry reference',async({page
  const baseline=await list(page);await match(page,baseline);
  const invoice=baseline.find(x=>Number(x.status)===3&&Array.isArray(x.journal_entries)&&x.journal_entries.length>0);
  expect(invoice,'A completed invoice with a generated journal entry is required').toBeTruthy();
- const target=rows(page).filter({has:page.getByText('#'+invoice.id,{exact:true})});await expect(target).toHaveCount(1);
+ const target=rows(page).filter({has:page.locator('td:nth-child(2)').getByText('#'+invoice.id,{exact:true})});await expect(target).toHaveCount(1);
  await expect(target.getByRole('cell').nth(3)).toHaveText('Completed');
  const entries=invoice.journal_entries;await info.attach('invoice-journal-links',{body:JSON.stringify({invoiceId:invoice.id,entries}),contentType:'application/json'});
  for(const entry of entries){expect(String(entry.source_id)).toBe(String(invoice.id));expect(entry.identity_number).toBeDefined();await expect(target.getByRole('cell').nth(10)).toContainText('#'+entry.identity_number);}
