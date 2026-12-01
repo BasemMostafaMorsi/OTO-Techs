@@ -247,7 +247,7 @@ test("changing country clears dependent area and city", async ({ page }) => {
   await expect(page.getByRole("combobox", { name: /^City/ })).toBeDisabled();
   await choose(page, /^Country/, "Egypt");
   await choose(page, /^Area/, "Cairo");
-  await choose(page, /^City/, "Al Azbakeyah");
+  await choose(page, /^City/, "الازبكية");
   await choose(page, /^Country/, "Saudi Arabia");
   await expect(page.getByRole("combobox", { name: /^Area/ })).toHaveValue("");
   await expect(page.getByRole("combobox", { name: /^City/ })).toHaveValue("");
@@ -262,7 +262,7 @@ test("owned warehouse creation persists all entered fields", async ({
   await choose(page, /^Warehouse Keepers/, "new emp");
   await choose(page, /^Country/, "Egypt");
   await choose(page, /^Area/, "Cairo");
-  await choose(page, /^City/, "Al Azbakeyah");
+  await choose(page, /^City/, "الازبكية");
   await page
     .getByRole("textbox", { name: "Short number *", exact: true })
     .fill(String(Date.now()).slice(-8));
@@ -295,9 +295,9 @@ test("owned warehouse creation persists all entered fields", async ({
     name,
     address: "Automation test warehouse",
     landmark: "E2E landmark",
-    country_id: 1,
-    city_id: 1,
-    area_id: 2,
+    country_id: 2,
+    city_id: 14,
+    area_id: 149,
     is_main: false,
   });
   expect(
