@@ -74,7 +74,10 @@ for (const status of ['Draft', 'Completed']) test(`invoice status ${status} and 
   await page.getByRole('button', {name:'Filter',exact:true}).click();
   await chooseStatus(page, status);
   let wait = pending(page);
-  await page.getByRole('button', {name:'Submit',exact:true}).click();
+  // The filter drawer sits inside an aria-hidden container while open, so
+  // getByRole cannot see its buttons (count 0 even though Submit exists and
+  // works); locate it by text instead.
+  await page.locator('.MuiDrawer-modal button:has-text("Submit")').click();
   const response = await wait;
   const value = new URL(response.url()).searchParams.get('status');
   expect(value).not.toBeNull();
@@ -84,15 +87,21 @@ for (const status of ['Draft', 'Completed']) test(`invoice status ${status} and 
   await match(page, actual);
   for (const row of await rows(page).all()) await expect(row.getByRole('cell').nth(6)).toHaveText(status);
   await info.attach('filter-IDs', {body:JSON.stringify({status,expected:expected.map(x=>x.id),actual:actual.map(x=>x.id)}),contentType:'application/json'});
-  await page.getByRole('button', {name:'Filter',exact:true}).click();
+  // Submit leaves the drawer open; reopen it only if it closed.
+  if ((await page.locator('.MuiDrawer-modal button:has-text("Reset")').count()) === 0) {
+    await page.locator('button:has-text("Filter")').first().click();
+    await page.locator('.MuiDrawer-modal button:has-text("Reset")').waitFor({state: 'visible'});
+  }
   wait = pending(page);
-  await page.getByRole('button', {name:'Reset',exact:true}).click();
+  await page.locator('.MuiDrawer-modal button:has-text("Reset")').click();
   await wait; await match(page, baseline);
 });
 test('closing an unapplied filter preserves invoices', async ({page}) => {
   const baseline = await list(page); await match(page, baseline);
   await page.getByRole('button', {name:'Filter',exact:true}).click();
   await chooseStatus(page, 'Draft');
-  await page.getByRole('button', {name:'close',exact:true}).click();
+  // The X button has no accessible name and getByRole cannot see inside the
+  // aria-hidden drawer; it is the first button in the drawer.
+  await page.locator('.MuiDrawer-modal button').first().click();
   await match(page, baseline);
 });
