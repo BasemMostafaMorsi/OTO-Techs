@@ -1,4 +1,5 @@
 import { test, expect, Page } from "../../helpers/test";
+import type { Response } from "@playwright/test";
 import { login } from "../../helpers/auth";
 import { contactName } from "../contacts/contact-ui";
 // @ts-ignore -- Node filesystem types are not enabled in this test project
@@ -57,6 +58,27 @@ async function create(page: Page) {
   expect(body.data?.id).toBeTruthy();
   return String(body.data.id);
 }
+async function waitForEditSettled(page: Page, id: string) {
+  // BUG 5 race: the edit form re-fetches the vendor a second time and that
+  // late response re-initializes the form, discarding anything typed before
+  // it lands. Wait until no further fetch of this vendor has been seen for
+  // 2 s (up to 20 s) before the caller fills the name.
+  const matches = (r: Response) =>
+    r.request().method() === "GET" &&
+    new URL(r.url()).pathname === "/api/v1.0/sales/customers/" + id;
+  let lastFetch = Date.now();
+  const onResponse = (r: Response) => {
+    if (matches(r)) lastFetch = Date.now();
+  };
+  page.on("response", onResponse);
+  try {
+    await expect
+      .poll(() => Date.now() - lastFetch, { timeout: 20_000 })
+      .toBeGreaterThan(2000);
+  } finally {
+    page.off("response", onResponse);
+  }
+}
 async function edit(page: Page, id: string) {
   await openVendors(page);
   await search(page, id);
@@ -74,6 +96,8 @@ async function edit(page: Page, id: string) {
   expect(response.ok()).toBeTruthy();
   const vendor = (await response.json()).data;
   await expect(contactName(page)).toHaveValue(vendor.name);
+  // Wait for the page to fully load before the caller types: see BUG 5.
+  await waitForEditSettled(page, id);
 }
 async function cleanup(page: Page, id: string, prefix: string) {
   const evidence = test.info().outputPath(`customer-${id}-before-cleanup.png`);
