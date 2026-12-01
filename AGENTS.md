@@ -87,4 +87,4 @@
 
 - User confirmation (2026-11-09): Purchase Orders required-field validation is sequential via toast notifications (first: Please select a vendor). Do not require simultaneous inline errors or aria-invalid=true. Fill each missing field and verify the next notification; keep invalid-creation prevention checks.
 
-- User confirmation (2026-11-29): Chart of accounts depth is intentionally editable. Verify an editable field populated with a positive integer; do not require disabled state or report editability as a bug.
+- User confirmation (2026-12-01, supersedes 2026-11-29): Chart of accounts depth is NOT editable. Verify a disabled field populated with value 5; do not require editability or report the disabled state as a bug.

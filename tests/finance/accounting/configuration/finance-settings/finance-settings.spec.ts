@@ -20,8 +20,8 @@ async function select(page:Page,name:string){
 test.beforeEach(async({page})=>{test.setTimeout(90000);await login(page);const data=page.waitForResponse(r=>r.url().split('?')[0].endsWith('/api/v1.0/finance/finance_settings'));await page.goto(route);const response=await data;expect(response.ok()).toBeTruthy();rememberSettings((await response.json()).data);for(const name of screens)await expect(page.getByRole('tab',{name,exact:true})).toBeVisible();});
 test.afterEach(async({page},info)=>{await mkdir(folder,{recursive:true});const path=folder+'/'+info.title.replace(/[^a-z0-9]+/gi,'-')+'.png';await page.screenshot({path,fullPage:true});await info.attach('finance-settings-screen',{path,contentType:'image/png'});});
 
-test('Chart of accounts depth is populated and editable',async({page})=>{
- const panel=await select(page,'Chart of accounts');const depth=panel.getByRole('textbox');await expect(depth).toBeEditable();await expect(depth).toHaveValue(/^[1-9]\d*$/);
+test('Chart of accounts depth is populated and not editable',async({page})=>{
+ const panel=await select(page,'Chart of accounts');const depth=panel.getByRole('textbox');await expect(depth).toBeDisabled();await expect(depth).toHaveValue('5');
 });
 for(const name of screens)test(`${name} controls load and dropdown dismissal preserves saved values after reload`,async({page},info)=>{
  let panel=await select(page,name);await expect(accountSelections(panel).first()).toBeVisible();await expect(panel.getByRole('button',{name:'Save',exact:true})).toBeVisible();
