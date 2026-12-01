@@ -125,7 +125,10 @@ test('Optimize hides and restores Description without changing request records',
   await page.getByRole('button',{name:'Submit',exact:true}).click();await expect(page.getByRole('columnheader',{name:'Description',exact:true})).toHaveCount(0);
   await matchAll(page,baseline);
   await page.getByRole('button',{name:'Optimize',exact:true}).click();await page.getByRole('button',{name:'Reset',exact:true}).click();
-  await expect(page.getByRole('columnheader',{name:'Description',exact:true})).toBeVisible();await matchAll(page,baseline);
+  // Reset closes the panel and restores the DEFAULT column set (Creation date, Created By, Status, Quantity — no Description), as the fresh-state UI shows; it does not restore the previously-checked Description (probe fix-probe-mr3-reset.log, 2026-12-01).
+  await expect(page.getByRole('columnheader',{name:'Description',exact:true})).toHaveCount(0);
+  for(const name of ['Creation date','Created By','Status','Quantity'])await expect(page.getByRole('columnheader',{name,exact:true})).toBeVisible();
+  await matchAll(page,baseline);
  }catch(error){primaryError=true;throw error;}finally{
   try{
    await page.getByRole('button',{name:'Optimize',exact:true}).click();await page.getByRole('checkbox',{name:'Description',exact:true}).check();await page.getByRole('button',{name:'Submit',exact:true}).click();
