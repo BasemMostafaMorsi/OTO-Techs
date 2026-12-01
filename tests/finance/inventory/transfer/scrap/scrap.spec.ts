@@ -22,11 +22,13 @@ test('date range matches persisted date and Reset restores rows',async({page},in
  const initial=await open(page);expect(initial.collection.length).toBeGreaterThan(0);
  const target=String(initial.collection[0].date).slice(0,10),date=new Date(target+'T12:00:00Z');
  const month=date.toLocaleDateString('en-US',{month:'long',timeZone:'UTC'}),year=date.getUTCFullYear(),day=date.getUTCDate();
- await page.getByRole('button',{name:'Filter',exact:true}).click();await page.getByRole('textbox',{name:'Date',exact:true}).click();
- const monthHeading=page.getByRole('heading',{name:month+' '+year,exact:true});
- for(let i=0;i<36&&!await monthHeading.isVisible();i++)await page.getByRole('button',{name:'Previous Month',exact:true}).click();
- await expect(monthHeading).toBeVisible();const option=page.getByRole('option',{name:new RegExp('^Choose .*'+month+' '+day+'(?:st|nd|rd|th), '+year+'$')});await option.click();await option.click();
- await page.getByRole('heading',{name:'Filter',exact:true}).click();const pending=response(page);await page.getByRole('button',{name:'Submit',exact:true}).click();const result=await pending;
+ await page.getByRole('button',{name:'Filter',exact:true}).click();await page.getByPlaceholder('MM/DD/YYYY - MM/DD/YYYY').click();
+ const popup=page.getByTestId('picker-popup');await expect(popup).toBeVisible();
+ const cellName=String(day).padStart(2,'0')+' '+month.slice(0,3)+' '+year;
+ for(let i=0;i<36&&!await popup.getByRole('gridcell',{name:cellName,exact:true}).count();i++){await popup.getByRole('button',{name:'Previous month',exact:true}).click();await page.waitForTimeout(300);}
+ const cell=popup.getByRole('gridcell',{name:cellName,exact:true});await cell.click();await cell.click();
+ await popup.getByRole('button',{name:'Submit',exact:true}).click();await expect(popup).toBeHidden();
+ const pending=response(page);await page.getByRole('button',{name:'Submit',exact:true}).click();const result=await pending;
  await info.attach('scrap-date-filter',{body:JSON.stringify({target,...result}),contentType:'application/json'});expect(new URL(result.url).searchParams.get('start_date')).toBe(target);expect(new URL(result.url).searchParams.get('end_date')).toBe(target);await match(page,result.data);
  expect(result.data.collection.map((r:any)=>r.id).sort()).toEqual(initial.collection.filter((r:any)=>String(r.date).slice(0,10)===target).map((r:any)=>r.id).sort());
  await page.getByRole('button',{name:'Filter',exact:true}).click();const reset=response(page);await page.getByRole('button',{name:'Reset',exact:true}).click();const restored=(await reset).data;await match(page,restored);expect(restored.collection.map((r:any)=>r.id)).toEqual(initial.collection.map((r:any)=>r.id));
