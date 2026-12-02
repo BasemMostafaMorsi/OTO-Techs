@@ -457,6 +457,7 @@ test('filter Department dropdown lists departments without crashing',async({page
  const crashed=await page.getByRole('heading',{name:'Oops! Something went wrong'}).isVisible().catch(()=>false);
  expect(crashed,'Opening the Department filter must not crash the page').toBe(false);
  expect(await page.getByRole('option').count(),'Department options must load').toBeGreaterThan(0);
+ console.log('BUG19-RECHECK Department options: '+JSON.stringify(await page.getByRole('option').allTextContents()));
 });
 test('filter Section dropdown lists sections without crashing',async({page})=>{
  await open(page);
@@ -466,6 +467,7 @@ test('filter Section dropdown lists sections without crashing',async({page})=>{
  const crashed=await page.getByRole('heading',{name:'Oops! Something went wrong'}).isVisible().catch(()=>false);
  expect(crashed,'Opening the Section filter must not crash the page').toBe(false);
  expect(await page.getByRole('option').count(),'Section options must load').toBeGreaterThan(0);
+ console.log('BUG19-RECHECK Section options: '+JSON.stringify(await page.getByRole('option').allTextContents()));
 });
 test('tree drawer opens and closes',async({page})=>{
  await open(page);
