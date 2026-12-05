@@ -84,6 +84,12 @@ async function setStatus(page:Page,row:any,target:'Active'|'In Active'){
  // Options are "Active" / "In Active" (with a space).
  const option=page.locator('#menu-is_active').getByText(target,{exact:true});
  await expect(option).toBeVisible({timeout:15000});
+ // BUG 34 re-check (2026-12-05, WITHDRAWN — not a bug): clicking the option
+ // the instant it becomes visible, during the MUI Menu open transition, never
+ // registers the pick (PUT sends the original is_active). Waiting ~2 s for the
+ // menu to settle makes the SAME element click work (PUT sends the new value
+ // as a string, row flips) — verified on TEST #23/#25 and live #1.
+ await page.waitForTimeout(2000);
  await option.click();
  await page.waitForTimeout(800);
  const change=dlg.locator('button[type="submit"]');
