@@ -64,7 +64,10 @@ test('owned invoice draft create edit payment persistence cancel and confirm del
  await page.getByRole('button',{name:'Save',exact:true}).click();await page.getByRole('menuitem',{name:'Save as Draft',exact:true}).click();
  const amountResponse=await amountSaved;const amountBody=await amountResponse.json();
  await info.attach('payment-amount-edit-response',{body:JSON.stringify({id,partialAmount,status:amountResponse.status(),body:amountBody}),contentType:'application/json'});
- expect(amountResponse.status()).toBe(400);expect(amountBody.message).toBe('purchase.payment_methods_total_mismatch');
+ // BUG 15 FIXED 2026-12-06: PI and SI now share one contract — 422 +
+ // 'The total payment amount must equal the grand total.' (was PI 400 +
+ // 'purchase.payment_methods_total_mismatch'; probe groupa-bug15-probe.log).
+ expect(amountResponse.status()).toBe(422);expect(amountBody.message).toBe('The total payment amount must equal the grand total.');
  await openSavedInvoice(page,info,edit,id);await page.getByRole('tab',{name:'Payment methods',exact:true}).click();
  await expect.poll(async()=>Number(await amount.inputValue())).toBe(Number(body.data.grand_total));await expect(type).toHaveValue('Credit');await expect(dueDate).toHaveValue(changedDate);
  const partialScreen='artifacts/purchase-invoice-invalid-payment-preserves-saved.png';await page.screenshot({path:partialScreen,fullPage:true});await info.attach('invalid-payment-preserves-saved',{path:partialScreen,contentType:'image/png'});

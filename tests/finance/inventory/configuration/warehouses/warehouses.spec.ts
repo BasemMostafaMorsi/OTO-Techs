@@ -164,13 +164,20 @@ for (const depth of [1, 2, 3])
       // live address data: Egypt is country 2, and the only warehouse is in
       // Saudi Arabia). Depth 3 keeps the Egypt/Cairo/Al Azbakeyah path,
       // which is blocked by the unfiltered city dropdown (BUG 2).
+      // NOTE: the filter panel's "Area" combobox lists REGIONS (the
+      // warehouse's stored `city` field, e.g. "Cairo" / "Riyadh Region"),
+      // while "City" lists AREAS (the stored `area` field, e.g.
+      // "Al Azbakeyah"). So depth 2 must pick the city/region name in
+      // the Area combobox — picking the area name finds no option
+      // (seen 2026-12-06 once WH-E2E warehouses made baseline[0] an
+      // Egypt record whose area "Al Azbakeyah" is not a region).
       const countryLabel =
         depth < 3 && first?.country?.locale_country_translates?.name
           ? first.country.locale_country_translates.name
           : "Egypt";
       const areaLabel =
-        depth < 3 && first?.area?.locale_area_translates?.name
-          ? first.area.locale_area_translates.name
+        depth < 3 && first?.city?.locale_city_translates?.name
+          ? first.city.locale_city_translates.name
           : "Cairo";
       await choose(page, "Country", countryLabel);
       if (depth >= 2) await choose(page, "Area", areaLabel);
@@ -183,9 +190,17 @@ for (const depth of [1, 2, 3])
         body: JSON.stringify({ baseline, filtered: data }),
         contentType: "application/json",
       });
-      const wantCountry = depth < 3 && first ? first.country_id : 1;
-      const wantCity = depth < 3 && first ? first.city_id : 1;
-      const wantArea = depth < 3 && first ? first.area_id : 2;
+      // Depth 3 keeps the Egypt/Cairo/Al Azbakeyah path. The filter panel
+      // sends country_id=2 (Egypt), city_id=14 (Cairo — the "Area" pick)
+      // and area_id=149 (Al Azbakeyah — the "City" pick); the stored
+      // warehouse fields carry those same ids (probe 2026-12-06:
+      // WH-E2E ids 4/5 match country 2 / city 14 / area 149, and the
+      // filter returns exactly them). The old 1/1/2 expectation was
+      // stale (Saudi/Riyadh ids) and expected [] even for a correct
+      // filter result.
+      const wantCountry = depth < 3 && first ? first.country_id : 2;
+      const wantCity = depth < 3 && first ? first.city_id : 14;
+      const wantArea = depth < 3 && first ? first.area_id : 149;
       expect(ids(data.collection)).toEqual(
         ids(
           baseline.filter(
@@ -247,7 +262,10 @@ test("changing country clears dependent area and city", async ({ page }) => {
   await expect(page.getByRole("combobox", { name: /^City/ })).toBeDisabled();
   await choose(page, /^Country/, "Egypt");
   await choose(page, /^Area/, "Cairo");
-  await choose(page, /^City/, "الازبكية");
+  // City options render the Latin name now (2026-12-06: "Al Azbakeyah#149";
+  // the Arabic "الازبكية" pick from Dec 1 no longer matches the visible
+  // label — same Latin rendering as the filter panel / depth-3 test).
+  await choose(page, /^City/, "Al Azbakeyah");
   await choose(page, /^Country/, "Saudi Arabia");
   await expect(page.getByRole("combobox", { name: /^Area/ })).toHaveValue("");
   await expect(page.getByRole("combobox", { name: /^City/ })).toHaveValue("");
@@ -262,7 +280,9 @@ test("owned warehouse creation persists all entered fields", async ({
   await choose(page, /^Warehouse Keepers/, "new emp");
   await choose(page, /^Country/, "Egypt");
   await choose(page, /^Area/, "Cairo");
-  await choose(page, /^City/, "الازبكية");
+  // City options render the Latin name now (see the note in the
+  // changing-country test above).
+  await choose(page, /^City/, "Al Azbakeyah");
   await page
     .getByRole("textbox", { name: "Short number *", exact: true })
     .fill(String(Date.now()).slice(-8));

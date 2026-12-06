@@ -27,7 +27,13 @@ test('owned invoice draft create edit payment persistence cancel and confirm del
  await expect.poll(async()=>{if(await customer.getAttribute('aria-expanded')!=='true')await customer.click();return customer.getAttribute('aria-expanded');},{message:'Customer selector remains open after form initialization'}).toBe('true');
  await page.getByRole('option').filter({hasNotText:'Create new'}).first().click();
  await page.getByRole('combobox',{name:'Warehouse Name *',exact:true}).click();await page.getByRole('option').filter({hasText:/#1\s*$/}).click();
- await page.getByRole('combobox',{name:'Select Product',exact:true}).click();await page.getByRole('option').filter({hasNotText:'Create new'}).first().click();
+ await page.getByRole('combobox',{name:'Select Product',exact:true}).click();
+ // Pick gold explicitly, not the first option: Save as Draft silently fires
+ // no POST when the line product has zero stock in the picked warehouse
+ // (2026-12-06: first option is now user852, 0 in Riyadh; gold has stock).
+ // New-defect candidate for the devs; the test's intent is the payment
+ // lifecycle, which needs a stocked fixture product.
+ await page.getByRole('option').filter({hasText:'gold'}).first().click();
  const row=page.getByRole('row').filter({has:page.getByRole('combobox',{name:'Select Product',exact:true})});
  await expect(row.getByRole('combobox').nth(1)).not.toHaveValue('');await row.getByRole('spinbutton').nth(0).fill('1');await row.getByRole('spinbutton').nth(2).fill('0');await row.getByRole('spinbutton').nth(2).blur();
  const note='INV-E2E-'+Date.now();await page.getByRole('tab',{name:'Sales',exact:true}).click();await page.getByRole('textbox',{name:'Write your notes',exact:true}).fill(note);
@@ -62,7 +68,10 @@ test('owned invoice draft create edit payment persistence cancel and confirm del
  await page.getByRole('button',{name:'Save',exact:true}).click();await page.getByRole('menuitem',{name:'Save as Draft',exact:true}).click();
  const amountResponse=await amountSaved;const amountBody=await amountResponse.json();
  await info.attach('payment-amount-edit-response',{body:JSON.stringify({id,partialAmount,status:amountResponse.status(),body:amountBody}),contentType:'application/json'});
- expect(amountResponse.status()).toBe(422);expect(amountBody.message).toBe('Sum of payment methods must equal grand_total.');
+ // BUG 15 FIXED 2026-12-06: PI and SI now share one contract — 422 +
+ // 'The total payment amount must equal the grand total.' (was SI 422 +
+ // 'Sum of payment methods must equal grand_total.'; probe groupa-bug15-probe.log).
+ expect(amountResponse.status()).toBe(422);expect(amountBody.message).toBe('The total payment amount must equal the grand total.');
  await openSavedInvoice(page,info,edit,id);await page.getByRole('tab',{name:'Payment methods',exact:true}).click();
  await expect.poll(async()=>Number(await amount.inputValue())).toBe(Number(body.data.grand_total));await expect(type).toHaveValue('Credit');await expect(dueDate).toHaveValue(changedDate);
  const partialScreen='artifacts/invoice-invalid-payment-preserves-saved.png';await page.screenshot({path:partialScreen,fullPage:true});await info.attach('invalid-payment-preserves-saved',{path:partialScreen,contentType:'image/png'});
@@ -99,7 +108,10 @@ test('split payment types and amounts persist after draft save and reopen',async
  await expect.poll(async()=>{if(await customer.getAttribute('aria-expanded')!=='true')await customer.click();return customer.getAttribute('aria-expanded');},{message:'Customer selector remains open after form initialization'}).toBe('true');
  await page.getByRole('option').filter({hasNotText:'Create new'}).first().click();
  await page.getByRole('combobox',{name:'Warehouse Name *',exact:true}).click();await page.getByRole('option').filter({hasText:/#1\s*$/}).click();
- await page.getByRole('combobox',{name:'Select Product',exact:true}).click();await page.getByRole('option').filter({hasNotText:'Create new'}).first().click();
+ await page.getByRole('combobox',{name:'Select Product',exact:true}).click();
+ // Pick gold explicitly, not the first option (see the note in the test
+ // above: zero-stock lines silently block Save as Draft).
+ await page.getByRole('option').filter({hasText:'gold'}).first().click();
  const row=page.getByRole('row').filter({has:page.getByRole('combobox',{name:'Select Product',exact:true})});
  await expect(row.getByRole('combobox').nth(1)).not.toHaveValue('');await row.getByRole('spinbutton').nth(0).fill('1');await row.getByRole('spinbutton').nth(1).fill('100');await row.getByRole('spinbutton').nth(2).fill('0');await row.getByRole('spinbutton').nth(2).blur();
 
